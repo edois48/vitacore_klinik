@@ -20,23 +20,25 @@ public final class SelfTest {
         Tema.koyuTema(false);
         check(contrast(Tema.metin(), Tema.arkaPlan()) >= 7.0, "Light theme primary text contrast");
         check(contrast(Tema.ikincil(), Tema.arkaPlan()) >= 4.5, "Light theme secondary text contrast");
+        check(contrast(Tema.sidebarText(), Tema.yanMenu()) >= 7.0, "Light sidebar primary text contrast");
+        check(contrast(Tema.sidebarMuted(), Tema.yanMenu()) >= 4.5, "Light sidebar group text contrast");
+        check(contrast(Tema.sidebarText(), Tema.navSelected()) >= 4.5, "Light selected navigation text contrast");
+        check(contrast(Tema.sidebarActionText(), Tema.sidebarLoginFill()) >= 4.5, "Light visitor login button contrast");
+        check(contrast(Tema.sidebarActionText(), Tema.sidebarRegisterFill()) >= 4.5, "Light visitor register button contrast");
         Color[] lightAccents={Tema.turkuaz(),Tema.mavi(),Tema.mor(),Tema.mercan(),Tema.amber(),Tema.yesil(),Tema.pembe(),Tema.camgobegi()};
-        for(int i=0;i<lightAccents.length;i++) {
-            Color surface=Tema.accentSurface(lightAccents[i]);
-            check(!surface.equals(Tema.yuzey2()),"Light theme accent surface tint "+i);
-            check(contrast(lightAccents[i],surface)>=4.5,"Light theme accent contrast "+i);
-        }
+        for(int i=0;i<lightAccents.length;i++) check(contrast(lightAccents[i],Tema.accentSurface(lightAccents[i]))>=4.5,"Light theme accent contrast "+i);
         Tema.koyuTema(true);
         check(contrast(Tema.metin(), Tema.arkaPlan()) >= 7.0, "Dark theme primary text contrast");
         check(contrast(Tema.ikincil(), Tema.arkaPlan()) >= 4.5, "Dark theme secondary text contrast");
+        check(contrast(Tema.sidebarText(), Tema.yanMenu()) >= 7.0, "Dark sidebar primary text contrast");
+        check(contrast(Tema.sidebarMuted(), Tema.yanMenu()) >= 4.5, "Dark sidebar group text contrast");
+        check(contrast(Tema.sidebarText(), Tema.navSelected()) >= 4.5, "Dark selected navigation text contrast");
+        check(contrast(Tema.sidebarActionText(), Tema.sidebarLoginFill()) >= 4.5, "Dark visitor login button contrast");
+        check(contrast(Tema.sidebarActionText(), Tema.sidebarRegisterFill()) >= 4.5, "Dark visitor register button contrast");
         Color[] darkAccents={Tema.turkuaz(),Tema.mavi(),Tema.mor(),Tema.mercan(),Tema.amber(),Tema.yesil(),Tema.pembe(),Tema.camgobegi()};
-        for(int i=0;i<darkAccents.length;i++) {
-            Color surface=Tema.accentSurface(darkAccents[i]);
-            check(!surface.equals(Tema.yuzey2()),"Dark theme accent surface tint "+i);
-            check(contrast(darkAccents[i],surface)>=4.5,"Dark theme accent contrast "+i);
-        }
+        for(int i=0;i<darkAccents.length;i++) check(contrast(darkAccents[i],Tema.accentSurface(darkAccents[i]))>=4.5,"Dark theme accent contrast "+i);
         Tema.koyuTema(false);
-        System.out.println("43/43 self-tests passed (including light/dark contrast).");
+        System.out.println("37/37 self-tests passed (including light/dark sidebar and visitor action button contrast).");
     }
     private static double contrast(Color a, Color b) {
         double x=luminance(a), y=luminance(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);

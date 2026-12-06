@@ -25,13 +25,32 @@ public final class AssetImages {
             double scale = Math.max((double) width / source.getWidth(), (double) height / source.getHeight());
             int sw = Math.max(width, (int)Math.ceil(source.getWidth() * scale));
             int sh = Math.max(height, (int)Math.ceil(source.getHeight() * scale));
-            Image scaled = source.getScaledInstance(sw, sh, Image.SCALE_SMOOTH);
             BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = out.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            g.drawImage(scaled, (width-sw)/2, (height-sh)/2, null); g.dispose();
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
+            g.setRenderingHint(RenderingHints.KEY_COLOR_RENDERING, RenderingHints.VALUE_COLOR_RENDER_QUALITY);
+            g.drawImage(source, (width-sw)/2, (height-sh)/2, sw, sh, null); g.dispose();
             return new ImageIcon(out);
         } catch (Exception ex) { return placeholder(width, height, fallbackText); }
+    }
+    public static ImageIcon loadContained(String path, int width, int height, String fallbackText) {
+        try {
+            BufferedImage source = null; String normalized = path.replace('\\','/');
+            while (normalized.startsWith("/")) normalized = normalized.substring(1);
+            try (InputStream in = AssetImages.class.getClassLoader().getResourceAsStream(normalized)) { if (in != null) source = ImageIO.read(in); }
+            if (source == null) { File f = new File(path); if (!f.isFile()) f = new File("../" + path); if (f.isFile()) source = ImageIO.read(f); }
+            if (source == null) return placeholder(width,height,fallbackText);
+            double scale=Math.min((double)width/source.getWidth(),(double)height/source.getHeight());
+            int sw=Math.max(1,(int)Math.round(source.getWidth()*scale)), sh=Math.max(1,(int)Math.round(source.getHeight()*scale));
+            BufferedImage out=new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB); Graphics2D g=out.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.setRenderingHint(RenderingHints.KEY_RENDERING,RenderingHints.VALUE_RENDER_QUALITY);
+            g.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION,RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            g.drawImage(source,(width-sw)/2,(height-sh)/2,sw,sh,null);g.dispose();return new ImageIcon(out);
+        } catch(Exception ex){return placeholder(width,height,fallbackText);}
     }
     private static ImageIcon placeholder(int w, int h, String text) {
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);

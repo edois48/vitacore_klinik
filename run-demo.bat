@@ -9,6 +9,6 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-echo VitaCore Klinik 4.3 demo aciliyor...
+echo VitaCore Klinik 5.18 masaustu onizlemesi aciliyor...
 java -cp "build\classes;." vitacore.Main --preview
 endlocal

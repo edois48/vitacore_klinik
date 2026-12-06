@@ -5,7 +5,7 @@
 - Her sütunun değeri doğrudan grafikte gösterilir; gün etiketleri ve aralıklar daha net ayrıldı.
 - Renkler marka kimliğine uygun, düşük doygunluklu tema vurgularından alınır; açık/koyu tema değişiminde grafik renkleri de güncellenir.
 - En yoğun gün küçük bir vurgu işaretiyle belirtilir.
-- Önemli doğruluk düzeltmesi: grafik her zaman “Demo haftalık dağılım” olarak etiketlenir; sabit değerler canlı MySQL raporuymuş gibi sunulmaz.
+- Önemli doğruluk düzeltmesi: grafik her zaman “Temsili haftalık dağılım” olarak etiketlenir; sabit demo değerleri canlı MySQL raporuymuş gibi sunulmaz.
 
 ## Doğrulama
 - Java 17 ana kaynak derlemesi başarılı.

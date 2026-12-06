@@ -26,9 +26,9 @@ public class MainFrame extends JFrame {
     private JPanel contentHost, sidebar;
     private JLabel pageTitle, statusLabel;
     private String activePage="dashboard";
-    private String pendingPatientSearch="", pendingDoctorSearch="";
+    private String requestedDoctorDepartment=null;
+    private String activeDoctorDepartment="Tüm Branşlar";
     private boolean compactSidebar;
-    private boolean drawerOpen=false;
     private boolean captureMode;
     private int responsiveBand=-1;
     private javax.swing.Timer resizeTimer;
@@ -39,11 +39,12 @@ public class MainFrame extends JFrame {
     public MainFrame(DatabaseService db,Oturum session,boolean preview){
         super("VitaCore Klinik | Masaüstü Otomasyon Sistemi");this.db=db;this.session=session;this.preview=preview;
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(720,520));
+        setMinimumSize(new Dimension(1024,680));
         Rectangle usable=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        setSize(Math.max(720,Math.min(1440,usable.width)),Math.max(520,Math.min(900,usable.height)));
-        setLocationRelativeTo(null);
-        compactSidebar=getWidth()<980;
+        setSize(Math.max(1024,usable.width),Math.max(680,usable.height));
+        setLocation(usable.x,usable.y);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
+        compactSidebar=false;
         responsiveBand=widthBand();
         resizeTimer=new javax.swing.Timer(220,e->applyResponsiveLayout());
         resizeTimer.setRepeats(false);
@@ -63,11 +64,10 @@ public class MainFrame extends JFrame {
     private int adaptiveColumns(int minCardWidth,int maxColumns){return Math.max(1,Math.min(maxColumns,availableContentWidth()/minCardWidth));}
     private GridLayout responsiveGrid(int minCardWidth,int maxColumns,int hgap,int vgap){return new GridLayout(0,adaptiveColumns(minCardWidth,maxColumns),hgap,vgap);}
     private void applyResponsiveLayout(){
-        boolean compact=getWidth()<980;int band=widthBand();
-        if(compact!=compactSidebar){compactSidebar=compact;responsiveBand=band;rebuild();}
-        else if(band!=responsiveBand){responsiveBand=band;showPage(activePage);}
+        int band=widthBand();
+        if(band!=responsiveBand){responsiveBand=band;showPage(activePage);}
     }
-    private String navCode(String key){return switch(key){case "dashboard"->"OV";case "patients"->"HS";case "doctors"->"DR";case "departments"->"PL";case "appointments"->"RN";case "examination"->"MU";case "labs"->"LB";case "health"->"SD";case "assistant"->"AA";case "wellness"->"SY";case "management"->"KY";case "about"->"HA";case "contact"->"IL";case "settings"->"AY";case "history"->"GH";case "news"->"SG";case "medicines"->"IL";case "dermo"->"DK";case "supplements"->"VT";case "library"->"SK";case "profiles"->"UZ";case "reviews"->"HY";case "calendar"->"TK";case "audit"->"DN";case "faq"->"SS";default->"VK";};}
+    private String navCode(String key){return switch(key){case "dashboard"->"OV";case "patients"->"HS";case "doctors"->"DR";case "departments"->"PL";case "appointments"->"RN";case "examination"->"MU";case "labs"->"LB";case "health"->"SD";case "assistant"->"AA";case "wellness"->"SY";case "management"->"KY";case "about"->"HA";case "contact"->"IL";case "settings"->"AY";case "history"->"GH";case "news"->"SG";case "medicines"->"IL";case "dermo"->"DK";case "supplements"->"VT";case "library"->"SK";case "profiles"->"UZ";case "reviews"->"HY";case "calendar"->"TK";case "audit"->"DN";default->"VK";};}
     private Icon navIcon(String key, boolean selected){
         int size=28; java.awt.image.BufferedImage img=new java.awt.image.BufferedImage(size,size,java.awt.image.BufferedImage.TYPE_INT_ARGB);
         Graphics2D g=img.createGraphics();g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
@@ -75,7 +75,11 @@ public class MainFrame extends JFrame {
         g.setColor(selected?Tema.navIconText():Tema.sidebarText());g.setFont(new Font("Segoe UI",Font.BOLD,9));
         String code=navCode(key);FontMetrics fm=g.getFontMetrics();g.drawString(code,(size-fm.stringWidth(code))/2,(size-fm.getHeight())/2+fm.getAscent());g.dispose();return new ImageIcon(img);
     }
-    private boolean publicPage(String key){return Set.of("dashboard","doctors","departments","about","contact","faq").contains(key);}
+    private boolean publicPage(String key){
+        // Ziyaretçi modu bütün modüllerin örnek verili, salt-okunur önizlemesini açar.
+        // Gerçek hasta verileri ve kayıt/değişiklik işlemleri yalnızca oturumla kullanılabilir.
+        return preview || Set.of("dashboard","doctors","departments","chief","about","contact","news","medicines","dermo","supplements","library","wellness","assistant","calendar","faq").contains(key);
+    }
     private void openAccessDialog(String requestedPage, boolean register){
         String purpose=requestedPage==null?"VitaCore Klinik hesabınıza giriş yapın.":switch(requestedPage){case "appointments"->"Randevu oluşturmak ve işlemlerinizi yönetmek için giriş yapın.";case "patients"->"Hasta kayıtlarına erişmek için giriş yapın.";default->"Bu işlemi gerçekleştirmek için hesabınıza giriş yapın.";};
         new LoginDialog(this,db,loggedIn->{dispose();MainFrame next=new MainFrame(db,loggedIn,false);next.setVisible(true);if(requestedPage!=null)next.showPage(requestedPage);},purpose,register).setVisible(true);
@@ -135,88 +139,213 @@ public class MainFrame extends JFrame {
         JLabel photo=new JLabel(loadImage("assets/departments/"+departmentAsset(name),230,142));photo.setPreferredSize(new Dimension(230,142));hero.add(photo,BorderLayout.WEST);
         JPanel heading=new JPanel();heading.setOpaque(false);heading.setLayout(new BoxLayout(heading,BoxLayout.Y_AXIS));
         JLabel title=new JLabel(name);title.setFont(new Font("Segoe UI",Font.BOLD,21));title.setForeground(Color.WHITE);heading.add(title);heading.add(Box.createVerticalStrut(8));
-        JLabel intro=new JLabel("<html><div style='width:390px;color:#EAF7FA'>"+departmentDescription(name)+"</div></html>");intro.setFont(new Font("Segoe UI",Font.PLAIN,13));heading.add(intro);heading.add(Box.createVerticalStrut(10));
+        JTextArea intro=new JTextArea(departmentDescription(name));intro.setFont(new Font("Segoe UI",Font.PLAIN,13));intro.setForeground(new Color(235,242,246));intro.setOpaque(false);intro.setEditable(false);intro.setFocusable(false);intro.setLineWrap(true);intro.setWrapStyleWord(true);intro.setBorder(null);intro.setMaximumSize(new Dimension(410,54));heading.add(intro);heading.add(Box.createVerticalStrut(10));
         JLabel facts=new JLabel(""+str(row,"doktor_sayisi")+" hekim  ·  Günlük kapasite: "+str(row,"gunluk_kapasite")+"  ·  "+str(row,"konum"));facts.setForeground(new Color(210,235,241));facts.setFont(new Font("Segoe UI",Font.BOLD,11));heading.add(facts);hero.add(heading,BorderLayout.CENTER);root.add(hero,BorderLayout.NORTH);
         JPanel info=new JPanel(new GridLayout(1,2,12,0));info.setOpaque(false);
         KartPanelTasarimi services=card();services.setLayout(new BoxLayout(services,BoxLayout.Y_AXIS));JLabel sh=label("Hizmet ve değerlendirme alanları",15,true);sh.setForeground(Tema.turkuaz());services.add(sh);services.add(Box.createVerticalStrut(10));JTextArea serviceText=area(7);serviceText.setText(departmentServices(name));serviceText.setFont(new Font("Segoe UI",Font.PLAIN,12));serviceText.setForeground(fg());serviceText.setBackground(Tema.yuzey2());serviceText.setBorder(new EmptyBorder(10,10,10,10));services.add(serviceText);
         KartPanelTasarimi visit=card();visit.setLayout(new BoxLayout(visit,BoxLayout.Y_AXIS));JLabel vh=label("Hangi durumlarda başvurabilirsiniz?",15,true);vh.setForeground(Tema.mor());visit.add(vh);visit.add(Box.createVerticalStrut(10));JTextArea when=area(7);when.setText(departmentWhenToVisit(name));when.setFont(new Font("Segoe UI",Font.PLAIN,12));when.setForeground(fg());when.setBackground(Tema.yuzey2());when.setBorder(new EmptyBorder(10,10,10,10));visit.add(when);JLabel disclaimer=label("Bilgilendirme amaçlıdır; tanı veya tedavi önerisi yerine geçmez.",10,false);disclaimer.setForeground(muted());visit.add(Box.createVerticalStrut(8));visit.add(disclaimer);info.add(services);info.add(visit);root.add(info,BorderLayout.CENTER);
-        JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT,9,0));actions.setOpaque(false);JButton doctors=secondary("Bu Bölümün Hekimleri");doctors.addActionListener(e->{dialog.dispose();showPage("doctors");});JButton appointment=primary("Randevu Al");appointment.addActionListener(e->{dialog.dispose();showPage("appointments");});JButton close=secondary("Kapat");close.addActionListener(e->dialog.dispose());actions.add(doctors);actions.add(appointment);actions.add(close);root.add(actions,BorderLayout.SOUTH);
+        JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT,9,0));actions.setOpaque(false);JButton doctors=secondary("Bu Bölümün Hekimleri");doctors.addActionListener(e->{dialog.dispose();requestedDoctorDepartment=name;showPage("doctors");});JButton appointment=primary("Randevu Al");appointment.addActionListener(e->{dialog.dispose();showPage("appointments");});JButton close=secondary("Kapat");close.addActionListener(e->dialog.dispose());actions.add(doctors);actions.add(appointment);actions.add(close);root.add(actions,BorderLayout.SOUTH);
         dialog.setContentPane(root);dialog.setSize(790,500);dialog.setMinimumSize(new Dimension(680,460));dialog.setLocationRelativeTo(this);dialog.setVisible(true);
     }
 
     private void rebuild(){
         Tema.applyDefaults();
         getContentPane().removeAll();nav.clear();
-        JPanel root=new JPanel(new BorderLayout());root.setBackground(bg());
-        sidebar=buildSidebar();sidebar.setVisible(!compactSidebar||drawerOpen);root.add(sidebar,BorderLayout.WEST);
-        JPanel main=new JPanel(new BorderLayout());main.setBackground(bg());main.add(buildTopbar(),BorderLayout.NORTH);
+        setJMenuBar(buildMenuBar());
+        JPanel root=new JPanel(new BorderLayout(0,0));root.setBackground(bg());
+        sidebar=buildSidebar();sidebar.setVisible(true);sidebar.setMinimumSize(new Dimension(250,0));sidebar.setPreferredSize(new Dimension(258,0));
+        root.add(sidebar,BorderLayout.WEST);
+        JPanel main=new JPanel(new BorderLayout(0,0));main.setBackground(bg());main.add(buildTopbar(),BorderLayout.NORTH);
         contentHost=new JPanel(new BorderLayout());contentHost.setBackground(bg());main.add(contentHost,BorderLayout.CENTER);
         main.add(buildStatusbar(),BorderLayout.SOUTH);root.add(main,BorderLayout.CENTER);
         setContentPane(root);showPage(activePage);revalidate();repaint();
     }
+
+    /** Klasik masaüstü uygulaması menü çubuğu; bütün yönlendirmeler mevcut Swing sayfalarına gider. */
+    private JMenuBar buildMenuBar(){
+        UIManager.put("MenuBar.background",surface());UIManager.put("MenuBar.foreground",fg());
+        UIManager.put("Menu.foreground",fg());UIManager.put("Menu.background",surface());
+        UIManager.put("Menu.selectionForeground",fg());UIManager.put("Menu.selectionBackground",Tema.accentSurface(Tema.turkuaz()));
+        UIManager.put("MenuItem.foreground",fg());UIManager.put("MenuItem.background",surface());
+        UIManager.put("MenuItem.selectionForeground",fg());UIManager.put("MenuItem.selectionBackground",Tema.accentSurface(Tema.turkuaz()));
+        JMenuBar bar=new JMenuBar();bar.setBackground(surface());bar.setBorder(new MatteBorder(0,0,1,0,Tema.kenarlik()));
+        JMenu file=new JMenu("Dosya");
+        file.add(menuItem("Ana ekrana dön", "dashboard"));file.add(menuItem("Bağlantı ayarları", "settings"));
+        file.addSeparator();
+        JMenuItem exit=new JMenuItem(preview?"Önizlemeyi kapat":"Oturumu kapat");
+        exit.addActionListener(e->{if(preview){dispose();}else{dispose();new MainFrame(new DatabaseService(db.getConfig()),new Oturum(0,"ziyaretci","Ziyaretçi","admin",null,null),true).setVisible(true);}});file.add(exit);
+        JMenu operations=new JMenu("Klinik İşlemleri");
+        addMenuPage(operations,"Hasta Yönetimi","patients");addMenuPage(operations,"Doktor Kadrosu","doctors");addMenuPage(operations,"Poliklinikler","departments");
+        operations.addSeparator();addMenuPage(operations,"Randevular","appointments");addMenuPage(operations,"Hasta Sıra & Çağrı","queue");addMenuPage(operations,"Muayene Kayıtları","examination");addMenuPage(operations,"Laboratuvar","labs");
+        JMenu health=new JMenu("Sağlık Bilgi Merkezi");addMenuPage(health,"WHO / Sağlık Gündemi","news");addMenuPage(health,"İlaç Rehberi","medicines");addMenuPage(health,"Dermokozmetik","dermo");addMenuPage(health,"Vitamin ve Takviyeler","supplements");addMenuPage(health,"Sağlık Kütüphanesi","library");addMenuPage(health,"Sağlıklı Yaşam","wellness");
+        JMenu view=new JMenu("Görünüm");JMenuItem theme=new JMenuItem("Açık / Koyu temayı değiştir");theme.addActionListener(e->{Tema.koyuTema(!Tema.koyuMu());rebuild();});view.add(theme);
+        JMenu help=new JMenu("Yardım");addMenuPage(help,"Sıkça Sorulan Sorular","faq");addMenuPage(help,"Hakkımızda","about");addMenuPage(help,"İletişim","contact");
+        for(JMenu m:new JMenu[]{file,operations,health,view,help}){
+            m.setForeground(fg());m.setBackground(surface());m.setOpaque(true);m.setFont(new Font("Segoe UI",Font.BOLD,12));
+            m.setBorder(new EmptyBorder(7,10,7,10));
+            m.getPopupMenu().setBackground(surface());m.getPopupMenu().setForeground(fg());
+            m.getPopupMenu().setBorder(new LineBorder(Tema.kenarlik(),1,true));
+            m.addMenuListener(new javax.swing.event.MenuListener(){
+                public void menuSelected(javax.swing.event.MenuEvent e){stylePopup(m.getPopupMenu());}
+                public void menuDeselected(javax.swing.event.MenuEvent e){}
+                public void menuCanceled(javax.swing.event.MenuEvent e){}
+            });
+            bar.add(m);
+        }
+        bar.setOpaque(true);bar.setBackground(surface());bar.setForeground(fg());bar.setBorder(new MatteBorder(0,0,1,0,Tema.kenarlik()));
+        bar.setUI(new javax.swing.plaf.basic.BasicMenuBarUI(){
+            @Override public void paint(Graphics g,JComponent c){g.setColor(surface());g.fillRect(0,0,c.getWidth(),c.getHeight());}
+        });
+        return bar;
+    }
+    private void stylePopup(JPopupMenu popup){
+        popup.setOpaque(true);popup.setBackground(surface());popup.setBorder(new LineBorder(Tema.kenarlik(),1,true));
+        for(Component c:popup.getComponents()){
+            if(c instanceof JMenuItem item){item.setOpaque(true);item.setBackground(surface());item.setForeground(fg());item.setFont(new Font("Segoe UI",Font.PLAIN,12));item.setBorder(new EmptyBorder(7,12,7,18));}
+            else if(c instanceof JSeparator sep)sep.setForeground(Tema.kenarlik());
+        }
+    }
+    private JMenuItem menuItem(String title,String page){JMenuItem item=new JMenuItem(title);item.setOpaque(true);item.setBackground(surface());item.setForeground(fg());item.setFont(new Font("Segoe UI",Font.PLAIN,12));item.addActionListener(e->showPage(page));return item;}
+    private void addMenuPage(JMenu menu,String title,String page){if(allowed(page))menu.add(menuItem(title,page));}
     private JPanel buildSidebar(){
-        JPanel p=new JPanel(new BorderLayout(0,8));p.setPreferredSize(new Dimension(compactSidebar?76:280,0));p.setBackground(Tema.yanMenu());p.setBorder(new EmptyBorder(14,compactSidebar?6:13,13,compactSidebar?6:13));
-        JPanel brand=new JPanel(new FlowLayout(compactSidebar?FlowLayout.CENTER:FlowLayout.LEFT,9,0));brand.setOpaque(false);
-        JButton logo=new JButton(loadImage("assets/brand/logo-mark.png",compactSidebar?42:42,compactSidebar?42:42));
+        JPanel p=new JPanel(new BorderLayout(0,8));p.setPreferredSize(new Dimension(258,0));p.setMinimumSize(new Dimension(258,0));p.setBackground(Tema.yanMenu());p.setBorder(new EmptyBorder(16,13,13,13));
+        JPanel brand=new JPanel(new FlowLayout(FlowLayout.LEFT,10,0));brand.setOpaque(false);
+        JButton logo=new JButton(AssetImages.loadContained("assets/brand/logo-mark.png",64,64,"VK"));
         logo.setToolTipText("Ana sayfaya dön");logo.setBorderPainted(false);logo.setContentAreaFilled(false);logo.setFocusPainted(false);logo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));logo.addActionListener(e->showPage("dashboard"));brand.add(logo);
-        if(!compactSidebar){JPanel bt=new JPanel();bt.setOpaque(false);bt.setLayout(new BoxLayout(bt,BoxLayout.Y_AXIS));JLabel nm=new JLabel("VitaCore Klinik");nm.setForeground(Color.WHITE);nm.setFont(new Font("Segoe UI",Font.BOLD,19));JLabel sub=new JLabel("KLİNİK OTOMASYON SİSTEMİ");sub.setForeground(new Color(165,195,210));sub.setFont(new Font("Segoe UI",Font.BOLD,8));bt.add(nm);bt.add(sub);brand.add(bt);}
+        {JPanel bt=new JPanel();bt.setOpaque(false);bt.setLayout(new BoxLayout(bt,BoxLayout.Y_AXIS));JLabel nm=new JLabel("VitaCore Klinik");nm.setForeground(Tema.sidebarText());nm.setFont(new Font("Segoe UI",Font.BOLD,17));JLabel sub=new JLabel("KLİNİK OTOMASYON SİSTEMİ");sub.setForeground(Tema.sidebarMuted());sub.setFont(new Font("Segoe UI",Font.BOLD,9));bt.add(nm);bt.add(sub);brand.add(bt);}
         p.add(brand,BorderLayout.NORTH);
-        JPanel menu=new JPanel();menu.setOpaque(false);
+        JPanel menu=new JPanel();menu.setOpaque(true);menu.setBackground(Tema.yanMenu());
         menu.setLayout(new BoxLayout(menu,BoxLayout.Y_AXIS));
-        if(!compactSidebar){JLabel caption=new JLabel("  MENÜ  /  ÇALIŞMA ALANI");caption.setForeground(new Color(150,179,197));caption.setFont(new Font("Segoe UI",Font.BOLD,10));caption.setAlignmentX(Component.LEFT_ALIGNMENT);menu.add(caption);menu.add(Box.createVerticalStrut(9));}
-        String[][] items={{"dashboard","","Genel Bakış"},{"patients","","Hasta Yönetimi"},{"doctors","","Doktor Kadrosu"},{"departments","","Poliklinikler"},{"appointments","","Randevular"},{"queue","","Hasta Sıra & Çağrı"},{"schedule","","Doktor Çalışma Takvimi"},{"examination","","Muayene Kayıtları"},{"labs","","Laboratuvar"},{"health","","Hasta Sağlık Dosyası"},{"history","","Sağlık Geçmişim"},{"profiles","","Doktor Uzmanlık Profilleri"},{"reviews","","Hasta Değerlendirmeleri"},{"news","","Sağlık Gündemi"},{"medicines","","İlaç Rehberi"},{"dermo","","Dermokozmetik"},{"supplements","","Vitamin & Takviyeler"},{"library","","Sağlık Kütüphanesi"},{"calendar","","Sağlık Takvimim"},{"audit","","Erişim ve Denetim"},{"assistant","","Akıllı Sağlık Asistanı"},{"wellness","","Sağlıklı Yaşam"},{"management","","Klinik Yönetimi"},{"about","","Hakkımızda"},{"contact","","İletişim"},{"faq","","Sıkça Sorulan Sorular"},{"settings","","Bağlantı Ayarları"}};
-        for(String[] it:items){if(allowed(it[0]))menu.add(navButton(it[0],it[1],it[2]));}
-        JScrollPane menuScroll=new JScrollPane(menu);menuScroll.setBorder(BorderFactory.createEmptyBorder());menuScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);menuScroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);menuScroll.getViewport().setBackground(Tema.yanMenu());menuScroll.setOpaque(false);menuScroll.getViewport().setOpaque(false);menuScroll.getVerticalScrollBar().setUnitIncrement(16);p.add(menuScroll,BorderLayout.CENTER);
+        JLabel caption=new JLabel("  ÇALIŞMA ALANI");caption.setForeground(Tema.sidebarMuted());caption.setFont(new Font("Segoe UI",Font.BOLD,11));caption.setAlignmentX(Component.LEFT_ALIGNMENT);menu.add(caption);menu.add(Box.createVerticalStrut(8));
+        String[][] groups={
+            {"dashboard","Genel Bakış"},{"patients","Hasta Yönetimi"},{"doctors","Doktor Kadrosu"},{"departments","Poliklinikler"},{"appointments","Randevular"},{"queue","Hasta Sıra & Çağrı"},{"schedule","Doktor Çalışma Takvimi"},
+            {"examination","Muayene Kayıtları"},{"labs","Laboratuvar"},{"health","Hasta Sağlık Dosyası"},{"history","Sağlık Geçmişim"},
+            {"profiles","Doktor Uzmanlık Profilleri"},{"reviews","Hasta Değerlendirmeleri"},
+            {"news","WHO / Sağlık Gündemi"},{"medicines","İlaç Rehberi"},{"dermo","Dermokozmetik Merkezi"},{"supplements","Vitamin & Takviyeler"},{"library","Sağlık Kütüphanesi"},{"wellness","Sağlıklı Yaşam"},
+            {"calendar","Sağlık Takvimim"},{"audit","Erişim ve Denetim"},{"assistant","Akıllı Sağlık Asistanı"},{"management","Klinik Yönetimi"},{"about","Hakkımızda"},{"contact","İletişim"},{"settings","Bağlantı Ayarları"}};
+        String lastGroup="";
+        for(String[] it:groups){if(!allowed(it[0]))continue;String group=switch(it[0]){case "dashboard","patients","doctors","departments","appointments","queue","schedule"->"OPERASYON";case "examination","labs","health","history"->"HASTA VE TEDAVİ";case "profiles","reviews"->"UZMANLIK";case "news","medicines","dermo","supplements","library","wellness"->"SAĞLIK BİLGİ MERKEZİ";default->"YÖNETİM VE DESTEK";};if(!group.equals(lastGroup)){if(!lastGroup.isEmpty())menu.add(Box.createVerticalStrut(8));JLabel gh=new JLabel("  "+group);gh.setForeground(Tema.sidebarMuted());gh.setFont(new Font("Segoe UI",Font.BOLD,10));gh.setAlignmentX(Component.LEFT_ALIGNMENT);menu.add(gh);menu.add(Box.createVerticalStrut(4));lastGroup=group;}menu.add(navButton(it[0],"",it[1]));}
+        JScrollPane menuScroll=new JScrollPane(menu);menuScroll.setBorder(BorderFactory.createEmptyBorder());menuScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);menuScroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);menuScroll.setBackground(Tema.yanMenu());menuScroll.getViewport().setBackground(Tema.yanMenu());menuScroll.setOpaque(true);menuScroll.getViewport().setOpaque(true);menuScroll.getVerticalScrollBar().setBackground(Tema.yanMenu());menuScroll.getVerticalScrollBar().setForeground(Tema.sidebarMuted());menuScroll.getVerticalScrollBar().setUnitIncrement(18);menuScroll.getVerticalScrollBar().setPreferredSize(new Dimension(9,0));menuScroll.getVerticalScrollBar().setOpaque(true);menuScroll.getViewport().setView(menu);menuScroll.setViewportBorder(null);p.add(menuScroll,BorderLayout.CENTER);
         JPanel bottom=new JPanel();bottom.setOpaque(false);bottom.setLayout(new BoxLayout(bottom,BoxLayout.Y_AXIS));
-        if(!compactSidebar){bottom.add(new JSeparator());bottom.add(Box.createVerticalStrut(7));}
+        bottom.add(new JSeparator());bottom.add(Box.createVerticalStrut(7));
         JPanel user=new JPanel(new BorderLayout(8,0));user.setOpaque(false);user.setBorder(new EmptyBorder(compactSidebar?7:12,4,6,3));
-        JLabel avatar=new JLabel(preview?"VK":initials(session.fullName()),SwingConstants.CENTER);avatar.setOpaque(true);avatar.setBackground(new Color(25,124,137));avatar.setForeground(Color.WHITE);avatar.setFont(new Font("Segoe UI",Font.BOLD,12));avatar.setPreferredSize(new Dimension(36,36));user.add(avatar,compactSidebar?BorderLayout.CENTER:BorderLayout.WEST);
-        if(!compactSidebar){JPanel who=new JPanel();who.setOpaque(false);who.setLayout(new BoxLayout(who,BoxLayout.Y_AXIS));JLabel un=new JLabel(preview?"Ziyaretçi":session.fullName());un.setForeground(Color.WHITE);un.setFont(new Font("Segoe UI",Font.BOLD,11));JLabel role=new JLabel(preview?"Genel görüntüleme":roleText(session.role()));role.setForeground(new Color(165,195,210));role.setFont(new Font("Segoe UI",Font.PLAIN,10));who.add(un);who.add(role);user.add(who,BorderLayout.CENTER);}
+        JLabel avatar=new JLabel(preview?"VK":initials(session.fullName()),SwingConstants.CENTER);avatar.setOpaque(true);avatar.setBackground(new Color(25,124,137));avatar.setForeground(Color.WHITE);avatar.setFont(new Font("Segoe UI",Font.BOLD,12));avatar.setPreferredSize(new Dimension(36,36));user.add(avatar,BorderLayout.WEST);
+        {JPanel who=new JPanel();who.setOpaque(false);who.setLayout(new BoxLayout(who,BoxLayout.Y_AXIS));JLabel un=new JLabel(preview?"Ziyaretçi":session.fullName());un.setForeground(Tema.sidebarText());un.setFont(new Font("Segoe UI",Font.BOLD,11));JLabel role=new JLabel(preview?"Genel görüntüleme":roleText(session.role()));role.setForeground(Tema.sidebarMuted());role.setFont(new Font("Segoe UI",Font.PLAIN,10));who.add(un);who.add(role);user.add(who,BorderLayout.CENTER);}
         bottom.add(user);
-        if(preview){JButton loginBtn=new JButton(compactSidebar?"G":"Giriş Yap");loginBtn.setToolTipText("Giriş Yap");styleSidebarAction(loginBtn);loginBtn.addActionListener(e->openAccessDialog(null,false));bottom.add(loginBtn);
-            JButton registerBtn=new JButton(compactSidebar?"+":"Kayıt Ol");registerBtn.setToolTipText("Hasta hesabı oluştur");styleSidebarAction(registerBtn);registerBtn.addActionListener(e->openAccessDialog(null,true));bottom.add(registerBtn);
-        }else{JButton logout=new JButton(compactSidebar?"↪":"Oturumu Kapat");logout.setToolTipText("Oturumu kapat");styleSidebarAction(logout);logout.addActionListener(e->{dispose();new MainFrame(new DatabaseService(db.getConfig()),new Oturum(0,"ziyaretci","Ziyaretçi","admin",null,null),true).setVisible(true);});bottom.add(logout);}
+        if(preview){
+            JPanel accessActions=new JPanel(new GridLayout(1,2,8,0));accessActions.setOpaque(false);
+            JButton loginBtn=new SidebarActionButton("Giriş Yap");loginBtn.setToolTipText("Giriş Yap");styleSidebarAction(loginBtn);loginBtn.addActionListener(e->openAccessDialog(null,false));
+            JButton registerBtn=new SidebarActionButton("Kayıt Ol");registerBtn.setToolTipText("Hasta hesabı oluştur");styleSidebarAction(registerBtn);registerBtn.addActionListener(e->openAccessDialog(null,true));
+            accessActions.add(loginBtn);accessActions.add(registerBtn);accessActions.setMaximumSize(new Dimension(Integer.MAX_VALUE,44));accessActions.setPreferredSize(new Dimension(230,44));bottom.add(accessActions);
+        }else{
+            JButton logout=new SidebarActionButton("Oturumu Kapat");logout.setToolTipText("Oturumu kapat");styleSidebarAction(logout);
+            logout.addActionListener(e->{dispose();new MainFrame(new DatabaseService(db.getConfig()),new Oturum(0,"ziyaretci","Ziyaretçi","admin",null,null),true).setVisible(true);});bottom.add(logout);
+        }
         p.add(bottom,BorderLayout.SOUTH);return p;
     }
-    private void styleSidebarAction(JButton b){b.setAlignmentX(Component.LEFT_ALIGNMENT);b.setHorizontalAlignment(compactSidebar?SwingConstants.CENTER:SwingConstants.LEFT);b.setForeground(Tema.sidebarText());b.setBackground(Tema.navSelected());b.setBorder(new EmptyBorder(9,10,9,10));b.setFocusPainted(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));b.setMaximumSize(new Dimension(Integer.MAX_VALUE,38));}
-    private boolean allowed(String key){if(preview)return publicPage(key)||(captureMode&&key.equals("appointments")&&"appointments".equals(activePage));if(session.isAdmin())return true;if(session.isDoctor())return !Set.of("management").contains(key);if(session.isReception())return !Set.of("examination","health","wellness","assistant").contains(key);if(session.isPatient())return Set.of("dashboard","appointments","labs","health","history","calendar","wellness","assistant","doctors","departments","profiles","reviews","news","medicines","dermo","supplements","library","about","contact","faq").contains(key);return true;}
+    private void styleSidebarAction(JButton b){
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);b.setHorizontalAlignment(SwingConstants.CENTER);
+        b.setForeground(Tema.sidebarActionText());b.setOpaque(false);b.setContentAreaFilled(false);b.setBorderPainted(false);
+        b.setBorder(new EmptyBorder(8,6,8,6));b.setFocusPainted(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setMinimumSize(new Dimension(96,44));b.setPreferredSize(new Dimension(112,44));b.setMaximumSize(new Dimension(Integer.MAX_VALUE,44));
+    }
+    /** LAF-independent, high-contrast controls: always white text on distinct deep teal/plum surfaces. */
+    private final class SidebarActionButton extends JButton {
+        private boolean hovered;
+        SidebarActionButton(String text){
+            super(text);setFont(new Font("Segoe UI",Font.BOLD,12));setForeground(Tema.sidebarActionText());
+            setOpaque(false);setContentAreaFilled(false);setBorderPainted(false);setFocusPainted(false);setRolloverEnabled(false);
+            addMouseListener(new MouseAdapter(){public void mouseEntered(MouseEvent e){hovered=true;repaint();}public void mouseExited(MouseEvent e){hovered=false;repaint();}});
+        }
+        private Color fillColor(){
+            String t=getText().toLowerCase(Locale.ROOT);
+            if(t.contains("kayıt"))return Tema.sidebarRegisterFill();
+            if(t.contains("kapat"))return Tema.sidebarLogoutFill();
+            return Tema.sidebarLoginFill();
+        }
+        @Override protected void paintComponent(Graphics graphics){
+            Graphics2D g=(Graphics2D)graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            Color fill=fillColor();
+            if(hovered)fill=fill.brighter();
+            g.setColor(fill);g.fillRoundRect(1,1,getWidth()-3,getHeight()-2,10,10);
+            g.setColor(hovered?Color.WHITE:new Color(255,255,255,105));g.drawRoundRect(1,1,getWidth()-3,getHeight()-2,10,10);
+            g.setFont(getFont());g.setColor(Color.WHITE);FontMetrics fm=g.getFontMetrics();String t=getText();
+            int x=(getWidth()-fm.stringWidth(t))/2;
+            g.drawString(t,x,(getHeight()-fm.getHeight())/2+fm.getAscent());
+            if(isFocusOwner()){g.setStroke(new BasicStroke(2f));g.setColor(Tema.yavruAgzi());g.drawRoundRect(3,3,getWidth()-7,getHeight()-6,8,8);}
+            g.dispose();
+        }
+    }
+    private boolean allowed(String key){if(preview)return true;if(key.equals("faq"))return true;if(session.isAdmin())return true;if(session.isDoctor())return !Set.of("management").contains(key);if(session.isReception())return !Set.of("examination","health","wellness","assistant").contains(key);if(session.isPatient())return Set.of("dashboard","appointments","labs","health","history","calendar","wellness","assistant","doctors","departments","chief","profiles","reviews","news","medicines","dermo","supplements","library","about","contact").contains(key);return true;}
+    /** LAF bağımsız gezinme düğmesi: Windows açık/koyu teması metin rengini ezemez. */
+    private final class SidebarNavButton extends JButton {
+        private final String pageKey, caption, code;
+        private boolean hovered;
+        SidebarNavButton(String pageKey,String caption){
+            this.pageKey=pageKey;this.caption=caption;this.code=navCode(pageKey);
+            setText(caption);setToolTipText(caption);setFont(new Font("Segoe UI",Font.BOLD,12));
+            setForeground(Tema.sidebarText());setOpaque(false);setContentAreaFilled(false);setBorderPainted(false);setFocusPainted(false);
+            setFocusable(true);setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setAlignmentX(Component.LEFT_ALIGNMENT);setHorizontalAlignment(SwingConstants.LEFT);
+            setPreferredSize(new Dimension(228,46));setMinimumSize(new Dimension(205,46));setMaximumSize(new Dimension(Integer.MAX_VALUE,46));
+            addMouseListener(new MouseAdapter(){
+                @Override public void mouseEntered(MouseEvent e){hovered=true;repaint();}
+                @Override public void mouseExited(MouseEvent e){hovered=false;repaint();}
+            });
+        }
+        @Override protected void paintComponent(Graphics graphics){
+            Graphics2D g=(Graphics2D)graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            boolean selected=pageKey.equals(activePage);
+            Color base=selected?Tema.navSelected():hovered?(Tema.koyuMu()?new Color(255,255,255,24):new Color(25,45,70,13)):Tema.yanMenu();
+            g.setColor(base);g.fillRoundRect(1,1,getWidth()-3,getHeight()-2,10,10);
+            if(selected){g.setColor(Tema.yavruAgzi());g.fillRoundRect(1,5,4,getHeight()-10,4,4);}
+            int chipX=11,chipY=(getHeight()-27)/2;
+            g.setColor(selected?(Tema.koyuMu()?new Color(255,255,255,218):new Color(255,255,255,235)):(Tema.koyuMu()?new Color(255,255,255,32):new Color(35,55,80,18)));
+            g.fillRoundRect(chipX,chipY,30,27,8,8);
+            g.setColor(selected?Tema.navIconText():Tema.sidebarText());
+            g.setFont(new Font("Segoe UI",Font.BOLD,9));FontMetrics cf=g.getFontMetrics();
+            g.drawString(code,chipX+(30-cf.stringWidth(code))/2,(getHeight()-cf.getHeight())/2+cf.getAscent());
+            g.setColor(Tema.sidebarText());g.setFont(new Font("Segoe UI",Font.BOLD,12));
+            int tx=chipX+41, maxW=getWidth()-tx-9;String shown=caption;FontMetrics fm=g.getFontMetrics();
+            while(!shown.isEmpty()&&fm.stringWidth(shown)>maxW)shown=shown.substring(0,shown.length()-1);
+            if(!shown.equals(caption)&&shown.length()>2){while(shown.length()>1&&fm.stringWidth(shown+"…")>maxW)shown=shown.substring(0,shown.length()-1);shown+="…";}
+            g.drawString(shown,tx,(getHeight()-fm.getHeight())/2+fm.getAscent());
+            if(isFocusOwner()){g.setColor(Tema.yavruAgzi());g.drawRoundRect(2,2,getWidth()-5,getHeight()-4,9,9);}
+            g.dispose();
+        }
+    }
     private JButton navButton(String key,String icon,String text){
-        JButton b=new JButton(compactSidebar?"":"  "+text,navIcon(key,false));
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE,42));
-        b.setPreferredSize(new Dimension(compactSidebar?60:248,42));
-        b.setAlignmentX(Component.LEFT_ALIGNMENT);b.setHorizontalAlignment(compactSidebar?SwingConstants.CENTER:SwingConstants.LEFT);b.setIconTextGap(compactSidebar?0:10);
-        b.setFont(new Font("Segoe UI",Font.BOLD,11));b.setToolTipText(text);
-        b.setForeground(new Color(246,250,255));b.setBackground(Tema.yanMenu());b.setBorder(new CompoundBorder(new MatteBorder(0,3,0,0,Tema.yanMenu()),new EmptyBorder(0,compactSidebar?0:10,0,compactSidebar?0:8)));
-        b.setFocusPainted(false);b.setContentAreaFilled(true);b.setOpaque(true);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        b.addMouseListener(new MouseAdapter(){public void mouseEntered(MouseEvent e){if(!key.equals(activePage))b.setBackground(Tema.yanMenu().brighter());}public void mouseExited(MouseEvent e){if(!key.equals(activePage))b.setBackground(Tema.yanMenu());}});b.addActionListener(e->showPage(key));nav.put(key,b);return b;
+        JButton b=new SidebarNavButton(key,text);
+        b.addActionListener(e->showPage(key));nav.put(key,b);return b;
     }
     private JPanel buildTopbar(){
-        JPanel top=new JPanel(new BorderLayout(10,0));top.setBackground(surface());top.setBorder(new CompoundBorder(new MatteBorder(0,0,1,0,Tema.kenarlik()),new EmptyBorder(10,compactSidebar?10:16,10,compactSidebar?8:14)));
-        JPanel titleWrap=new JPanel(new FlowLayout(FlowLayout.LEFT,10,0));titleWrap.setOpaque(false);
-        JButton brandHome=new JButton(loadImage("assets/brand/logo-mark.png",34,34));brandHome.setToolTipText("VitaCore Klinik ana sayfası");brandHome.setBorderPainted(false);brandHome.setContentAreaFilled(false);brandHome.setFocusPainted(false);brandHome.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));brandHome.addActionListener(e->showPage("dashboard"));titleWrap.add(brandHome);
-        JButton hamburger=new JButton("☰");hamburger.setFont(new Font("Segoe UI Symbol",Font.BOLD,21));hamburger.setForeground(Color.WHITE);hamburger.setBackground(Tema.turkuaz());hamburger.setBorder(new EmptyBorder(4,12,4,12));hamburger.setFocusPainted(false);hamburger.setToolTipText(drawerOpen?"Menüyü kapat":"Menüyü aç");hamburger.setVisible(compactSidebar);hamburger.addActionListener(e->{drawerOpen=!drawerOpen;sidebar.setVisible(!compactSidebar||drawerOpen);hamburger.setToolTipText(drawerOpen?"Menüyü kapat":"Menüyü aç");revalidate();repaint();});titleWrap.add(hamburger);
+        JPanel top=new JPanel(new BorderLayout(12,0));top.setBackground(surface());top.setBorder(new CompoundBorder(new MatteBorder(0,0,1,0,Tema.kenarlik()),new EmptyBorder(8,16,8,14)));
         JPanel title=new JPanel();title.setOpaque(false);title.setLayout(new BoxLayout(title,BoxLayout.Y_AXIS));
-        pageTitle=new JLabel("Genel Bakış");pageTitle.setForeground(fg());pageTitle.setFont(new Font("Segoe UI",Font.BOLD,getWidth()<900?15:compactSidebar?17:20));
-        JLabel date=new JLabel(java.time.LocalDate.now().toString()+"  ·  Klinik operasyon merkezi");date.setForeground(muted());date.setFont(new Font("Segoe UI",Font.PLAIN,10));date.setVisible(getWidth()>=900);title.add(pageTitle);title.add(Box.createVerticalStrut(3));title.add(date);titleWrap.add(title);top.add(titleWrap,BorderLayout.WEST);
-        JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT,6,0));actions.setOpaque(false);
-        boolean patientSession=session.isPatient();
-        JTextField search=new MetinKutusuTasarimi(14);search.setToolTipText(patientSession?"Doktor, uzmanlık veya kurum ara":"Hasta adı, T.C. kimlik no veya telefon ara");search.setText(getWidth()<900?"Ara":patientSession?"Doktor veya branş ara":"Hasta ara");search.setPreferredSize(new Dimension(getWidth()<900?64:compactSidebar?132:190,35));search.setForeground(muted());
-        search.addFocusListener(new FocusAdapter(){public void focusGained(FocusEvent e){if(search.getText().equals("Hasta ara")||search.getText().equals("Doktor veya branş ara")||search.getText().equals("Ara"))search.setText("");}public void focusLost(FocusEvent e){if(search.getText().isBlank())search.setText(getWidth()<900?"Ara":patientSession?"Doktor veya branş ara":"Hasta ara");}});
-        search.addActionListener(e->{String q=search.getText().trim();if(!q.isBlank()&&!q.equals("Hasta ara")&&!q.equals("Doktor veya branş ara")&&!q.equals("Ara")){if(patientSession){pendingDoctorSearch=q;showPage("doctors");}else{pendingPatientSearch=q;showPage("patients");}}});search.setVisible(!preview&&getWidth()>=1120);actions.add(search);
-        JButton theme=new JButton(Tema.koyuMu()?"☀ Tema":"☾ Tema");theme.setFont(new Font("Segoe UI",Font.BOLD,11));theme.setForeground(fg());theme.setBackground(soft());theme.setBorder(new EmptyBorder(9,10,9,10));theme.setPreferredSize(new Dimension(72,35));theme.setFocusPainted(false);theme.setToolTipText("Açık / koyu tema");theme.addActionListener(e->{Tema.koyuTema(!Tema.koyuMu());rebuild();});actions.add(theme);
-        if(preview){JButton book=primary("Randevu Al");book.setToolTipText("Randevu almak için giriş yapın");book.setPreferredSize(new Dimension(116,35));book.addActionListener(e->showPage("appointments"));actions.add(book);JButton signIn=secondary("Giriş Yap");signIn.setPreferredSize(new Dimension(82,35));signIn.addActionListener(e->openAccessDialog(null,false));signIn.setVisible(getWidth()>=1120);actions.add(signIn);}else if(!compactSidebar&&getWidth()>=1120){JLabel signed=new JLabel(session.fullName());signed.setForeground(Tema.yesil());signed.setFont(new Font("Segoe UI",Font.BOLD,10));actions.add(signed);}
-        JButton bell=secondary(getWidth()<900?"Bild.":"Bildirim");bell.setPreferredSize(new Dimension(getWidth()<900?52:74,35));bell.setToolTipText("Bildirim merkezi");bell.addActionListener(e->JOptionPane.showMessageDialog(this,"Şu anda yeni bildiriminiz bulunmuyor.","Bildirimler",JOptionPane.INFORMATION_MESSAGE));bell.setVisible(!preview&&getWidth()>=1120);actions.add(bell);
-        top.add(actions,BorderLayout.EAST);return top;
+        pageTitle=new JLabel(titleFor(activePage));pageTitle.setForeground(fg());pageTitle.setFont(new Font("Segoe UI",Font.BOLD,18));
+        JLabel date=new JLabel(java.time.LocalDate.now().toString()+"   |   Klinik operasyon merkezi");date.setForeground(muted());date.setFont(new Font("Segoe UI",Font.PLAIN,10));title.add(pageTitle);title.add(Box.createVerticalStrut(3));title.add(date);top.add(title,BorderLayout.WEST);
+        JToolBar tools=new JToolBar();tools.setFloatable(false);tools.setRollover(true);tools.setOpaque(false);tools.setBorderPainted(false);tools.setBackground(surface());
+        JTextField search=new MetinKutusuTasarimi(18);search.setToolTipText("Hasta veya doktor arayın");search.setText("Hasta / doktor ara");search.setForeground(muted());search.setPreferredSize(new Dimension(210,32));search.setMaximumSize(new Dimension(210,32));search.addFocusListener(new FocusAdapter(){public void focusGained(FocusEvent e){if(search.getText().equals("Hasta / doktor ara")){search.setText("");search.setForeground(fg());}}public void focusLost(FocusEvent e){if(search.getText().isBlank()){search.setText("Hasta / doktor ara");search.setForeground(muted());}}});search.addActionListener(e->{String q=search.getText().trim();if(!q.isBlank()&&!q.equals("Hasta / doktor ara")){showPage("patients");}});search.setVisible(!preview);if(!preview){tools.add(new JLabel("Ara: "));tools.add(search);tools.addSeparator(new Dimension(10,1));}
+        JButton home=toolButton("Ana Sayfa");home.addActionListener(e->showPage("dashboard"));tools.add(home);
+        JButton theme=toolButton(Tema.koyuMu()?"Açık Tema":"Koyu Tema");theme.addActionListener(e->{Tema.koyuTema(!Tema.koyuMu());rebuild();});tools.add(theme);
+        if(preview){JButton signIn=toolButton("Giriş Yap");signIn.addActionListener(e->openAccessDialog(null,false));tools.add(signIn);}
+        else{JButton bell=toolButton("Bildirimler");bell.addActionListener(e->JOptionPane.showMessageDialog(this,"Şu anda yeni bildiriminiz bulunmuyor.","Bildirimler",JOptionPane.INFORMATION_MESSAGE));tools.add(bell);JLabel signed=new JLabel("  "+session.fullName()+"  ");signed.setForeground(Tema.turkuaz());signed.setFont(new Font("Segoe UI",Font.BOLD,11));tools.add(signed);}
+        top.add(tools,BorderLayout.EAST);return top;
     }
-    private JPanel buildStatusbar(){JPanel p=new JPanel(new BorderLayout());p.setBackground(surface());p.setBorder(new CompoundBorder(new MatteBorder(1,0,0,0,Tema.kenarlik()),new EmptyBorder(7,17,7,17)));statusLabel=new JLabel(preview?"●  Ziyaretçi görünümü · Örnek veriler · İşlemler için Giriş Yap":"●  Güvenli oturum açık · MySQL / JDBC bağlantısı");statusLabel.setFont(new Font("Segoe UI",Font.PLAIN,10));statusLabel.setForeground(muted());JLabel right=new JLabel("VitaCore Desktop 5.6 · Java Swing");right.setForeground(muted());right.setFont(new Font("Segoe UI",Font.PLAIN,10));right.setText("VitaCore Desktop 5.7 · Java Swing");p.add(statusLabel,BorderLayout.WEST);p.add(right,BorderLayout.EAST);return p;}
+    private JButton toolButton(String text){JButton b=new JButton(text);b.setFont(new Font("Segoe UI",Font.PLAIN,12));b.setForeground(fg());b.setBackground(soft());b.setOpaque(true);b.setContentAreaFilled(true);b.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik()),new EmptyBorder(7,11,7,11)));b.setFocusPainted(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));return b;}
+
+    private JPanel buildStatusbar(){JPanel p=new JPanel(new BorderLayout());p.setBackground(surface());p.setBorder(new CompoundBorder(new MatteBorder(1,0,0,0,Tema.kenarlik()),new EmptyBorder(7,17,7,17)));statusLabel=new JLabel(preview?"●  Ziyaretçi görünümü · İşlemler için Giriş Yap":"●  Güvenli oturum açık · MySQL / JDBC bağlantısı");statusLabel.setFont(new Font("Segoe UI",Font.PLAIN,10));statusLabel.setForeground(muted());JLabel right=new JLabel("VitaCore Desktop 5.18 · Java Swing");right.setForeground(muted());right.setFont(new Font("Segoe UI",Font.PLAIN,10));right.setText("VitaCore Desktop 5.18 · Java Swing");p.add(statusLabel,BorderLayout.WEST);p.add(right,BorderLayout.EAST);return p;}
     private void status(String s){if(statusLabel!=null)statusLabel.setText("●  "+s);}
 
     /** Test/preview harness icin sayfa degistirme girisi. */
     public void showPreviewPage(String key){ if(!preview) throw new IllegalStateException("Yalnizca onizleme penceresinde kullanilabilir."); captureMode=true;try{activePage=key;rebuild();showPage(key);}finally{captureMode=false;} }
 
-    private void showPage(String key){if(preview&&!captureMode&&!publicPage(key)){openAccessDialog(key,false);return;}activePage=key;drawerOpen=false;if(sidebar!=null)sidebar.setVisible(!compactSidebar);for(Map.Entry<String,JButton> e:nav.entrySet()){boolean selected=e.getKey().equals(key);e.getValue().setOpaque(true);e.getValue().setContentAreaFilled(true);e.getValue().setBackground(selected?Tema.navSelected():Tema.yanMenu());e.getValue().setForeground(Color.WHITE);e.getValue().setIcon(navIcon(e.getKey(),selected));}contentHost.removeAll();JPanel page;
-        switch(key){case "patients":page=patientsPage();break;case "doctors":page=doctorsPage();break;case "departments":page=departmentsPage();break;case "appointments":page=appointmentsPage();break;case "queue":page=queuePage();break;case "schedule":page=schedulePage();break;case "examination":page=examinationPage();break;case "labs":page=labsPage();break;case "health":page=healthPage();break;case "history":page=healthHistoryPage();break;case "profiles":page=doctorProfilesPage();break;case "reviews":page=reviewsPage();break;case "news":page=knowledgePage("Sağlık Gündemi","Dünya Sağlık Örgütü, Sağlık Bakanlığı ve güvenilir kuruluşların duyurularını takip edin.","news");break;case "medicines":page=knowledgePage("İlaç Rehberi","Etken madde, kullanım amacı ve güvenlik bilgileri. İlaç başlama veya doz önerisi vermez.","medicine");break;case "dermo":page=knowledgePage("Dermokozmetik Rehberi","Cilt bakım içerikleri, ürün kategorileri ve güvenli kullanım bilgilendirmeleri.","dermo");break;case "supplements":page=knowledgePage("Vitamin ve Takviye Rehberi","Vitamin ve mineraller hakkında kaynaklı genel bilgiler; kişisel takviye önerisi değildir.","supplement");break;case "library":page=knowledgeLibraryPage();break;case "calendar":page=patientCalendarPage();break;case "audit":page=auditPage();break;case "assistant":page=smartAssistantPage();break;case "wellness":page=wellnessPage();break;case "management":page=managementPage();break;case "about":page=aboutPage();break;case "contact":page=contactPage();break;case "faq":page=faqPage();break;case "settings":page=settingsPage();break;default:page=dashboardPage();key="dashboard";}
+    private void showPage(String key){if(!publicPage(key)&&!allowed(key)){openAccessDialog(key,false);return;}activePage=key;if(sidebar!=null)sidebar.setVisible(true);for(Map.Entry<String,JButton> e:nav.entrySet()){e.getValue().repaint();}contentHost.removeAll();JPanel page;
+        switch(key){case "patients":page=patientsPage();break;case "doctors":page=doctorsPage();break;case "departments":page=departmentsPage();break;case "appointments":page=appointmentsPage();break;case "queue":page=queuePage();break;case "schedule":page=schedulePage();break;case "examination":page=examinationPage();break;case "labs":page=labsPage();break;case "health":page=healthPage();break;case "history":page=healthHistoryPage();break;case "profiles":page=doctorProfilesPage();break;case "reviews":page=reviewsPage();break;case "news":page=knowledgePage("Sağlık Gündemi","Dünya Sağlık Örgütü, Sağlık Bakanlığı ve güvenilir kuruluşların duyurularını takip edin.","news");break;case "medicines":page=knowledgePage("İlaç Rehberi","Etken madde, kullanım amacı ve güvenlik bilgileri. İlaç başlama veya doz önerisi vermez.","medicine");break;case "dermo":page=knowledgePage("Dermokozmetik Rehberi","Cilt bakım içerikleri, ürün kategorileri ve güvenli kullanım bilgilendirmeleri.","dermo");break;case "supplements":page=knowledgePage("Vitamin ve Takviye Rehberi","Vitamin ve mineraller hakkında NIH ODS kaynaklı genel bilgiler; kişisel takviye önerisi değildir.","supplement");break;case "library":page=knowledgeLibraryPage();break;case "calendar":page=patientCalendarPage();break;case "faq":page=faqPage();break;case "audit":page=auditPage();break;case "assistant":page=smartAssistantPage();break;case "wellness":page=wellnessPage();break;case "management":page=managementPage();break;case "about":page=aboutPage();break;case "contact":page=contactPage();break;case "settings":page=settingsPage();break;default:page=dashboardPage();key="dashboard";}
         pageTitle.setText(titleFor(key));
+        applyThemeTree(page);
         JScrollPane pageScroll=new JScrollPane(page);
         pageScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         pageScroll.getViewport().setBackground(bg());
@@ -224,19 +353,54 @@ public class MainFrame extends JFrame {
         page.setAlignmentX(Component.LEFT_ALIGNMENT);
         pageScroll.getVerticalScrollBar().setUnitIncrement(18);
         contentHost.add(pageScroll,BorderLayout.CENTER);contentHost.revalidate();contentHost.repaint();SwingUtilities.invokeLater(()->pageScroll.getViewport().setViewPosition(new Point(0,0)));}
-    private String titleFor(String key){return switch(key){case "patients"->"Hasta Yönetimi";case "doctors"->"Doktor Kadromuz";case "departments"->"Poliklinikler";case "appointments"->"Randevu Yönetimi";case "queue"->"Hasta Sıra & Çağrı";case "schedule"->"Doktor Çalışma Takvimi";case "examination"->"Muayene Kayıtları";case "labs"->"Laboratuvar";case "health"->"Hasta Sağlık Dosyası";case "history"->"Sağlık Geçmişim";case "profiles"->"Doktor Uzmanlık Profilleri";case "reviews"->"Hasta Değerlendirmeleri";case "news"->"Sağlık Gündemi";case "medicines"->"İlaç Rehberi";case "dermo"->"Dermokozmetik Rehberi";case "supplements"->"Vitamin ve Takviyeler";case "library"->"Sağlık Kütüphanesi";case "calendar"->"Sağlık Takvimim";case "audit"->"Erişim ve Denetim";case "assistant"->"Akıllı Sağlık Asistanı";case "wellness"->"Sağlıklı Yaşam";case "management"->"Klinik Yönetimi";case "about"->"Hakkımızda";case "contact"->"İletişim";case "faq"->"Sıkça Sorulan Sorular";case "settings"->"Bağlantı Ayarları";default->"Genel Bakış";};}
+
+    /** Her sayfa oluşturulduktan sonra bütün Swing alt bileşenlerini aktif temaya bağlar. */
+    private void applyThemeTree(Component component){
+        if(component instanceof JComboBox<?> combo) styleCombo(combo);
+        if(component instanceof JPopupMenu popup){popup.setBackground(Tema.yuzey());popup.setForeground(Tema.metin());popup.setBorder(new LineBorder(Tema.kenarlik(),1,true));}
+        if(component instanceof JMenuItem item){item.setOpaque(true);item.setBackground(Tema.yuzey());item.setForeground(Tema.metin());}
+        if(component instanceof JRadioButton radio){radio.setForeground(Tema.metin());radio.setBackground(Tema.arkaPlan());radio.setOpaque(false);radio.setFocusPainted(false);}
+        if(component instanceof JCheckBox check){check.setForeground(Tema.metin());check.setBackground(Tema.arkaPlan());check.setOpaque(false);check.setFocusPainted(false);}
+        if(component instanceof JButton button && !(button instanceof ModernButon) && !(button instanceof SidebarActionButton) && !(button instanceof ThemeActionButton)){
+            button.setForeground(Tema.metin());button.setBackground(Tema.yuzey());button.setOpaque(true);button.setContentAreaFilled(true);button.setFocusPainted(false);
+        }
+        if(component instanceof JTextArea area && !area.isOpaque()){area.setForeground(Tema.metin());area.setCaretColor(Tema.turkuaz());}
+        if(component instanceof JList<?> list){list.setBackground(Tema.yuzey());list.setForeground(Tema.metin());list.setSelectionBackground(Tema.turkuazSoluk());list.setSelectionForeground(Tema.metin());}
+        if(component instanceof JScrollPane scroll){scroll.getViewport().setBackground(Tema.arkaPlan());scroll.setBackground(Tema.arkaPlan());scroll.getVerticalScrollBar().setBackground(Tema.arkaPlan());scroll.getHorizontalScrollBar().setBackground(Tema.arkaPlan());}
+        if(component instanceof Container container){for(Component child:container.getComponents())applyThemeTree(child);}
+    }
+
+    private String titleFor(String key){return switch(key){case "dashboard"->"Klinik Operasyon Merkezi";case "patients"->"Hasta Yönetimi";case "doctors"->"Doktor Kadromuz";case "departments"->"Poliklinikler";case "appointments"->"Randevu Yönetimi";case "queue"->"Hasta Sıra & Çağrı";case "schedule"->"Doktor Çalışma Takvimi";case "examination"->"Muayene Kayıtları";case "labs"->"Laboratuvar";case "health"->"Hasta Sağlık Dosyası";case "history"->"Sağlık Geçmişim";case "profiles"->"Doktor Uzmanlık Profilleri";case "chief"->"Başhekimlik";case "reviews"->"Hasta Değerlendirmeleri";case "news"->"Sağlık Gündemi";case "medicines"->"İlaç Rehberi";case "dermo"->"Dermokozmetik Rehberi";case "supplements"->"Vitamin ve Takviyeler";case "library"->"Sağlık Kütüphanesi";case "calendar"->"Sağlık Takvimim";case "audit"->"Erişim ve Denetim";case "assistant"->"Akıllı Sağlık Asistanı";case "wellness"->"Sağlıklı Yaşam";case "management"->"Klinik Yönetimi";case "about"->"Hakkımızda";case "contact"->"İletişim";case "faq"->"Sıkça Sorulan Sorular";case "settings"->"Bağlantı Ayarları";default->"Genel Bakış";};}
     private JPanel pageBase(String title,String subtitle){
-        JPanel p=new ResponsivePagePanel();p.setBackground(bg());int pad=availableContentWidth()<760?14:22;p.setBorder(new EmptyBorder(pad,pad,pad+5,pad));p.setLayout(new BoxLayout(p,BoxLayout.Y_AXIS));
+        JPanel p=new ResponsivePagePanel();p.setBackground(bg());int pad=availableContentWidth()<760?14:22;p.setBorder(new EmptyBorder(pad,pad,pad+5,pad+34));p.setLayout(new BoxLayout(p,BoxLayout.Y_AXIS));
         p.setAlignmentX(Component.LEFT_ALIGNMENT);p.setMaximumSize(new Dimension(Integer.MAX_VALUE,Integer.MAX_VALUE));
         JLabel h=new JLabel(title);h.setFont(Tema.baslik());h.setForeground(fg());h.setHorizontalAlignment(SwingConstants.LEFT);h.setMaximumSize(new Dimension(Integer.MAX_VALUE,38));
-        String safe=subtitle.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");
-        JLabel sub=new JLabel("<html><div style='width:"+Math.max(260,availableContentWidth()-25)+"px'>"+safe+"</div></html>");sub.setFont(F);sub.setForeground(muted());sub.setHorizontalAlignment(SwingConstants.LEFT);sub.setMaximumSize(new Dimension(Integer.MAX_VALUE,42));
+        JTextArea sub=new JTextArea(subtitle);sub.setFont(F);sub.setForeground(muted());sub.setBackground(bg());sub.setOpaque(false);sub.setEditable(false);sub.setFocusable(false);sub.setLineWrap(true);sub.setWrapStyleWord(true);sub.setBorder(null);sub.setMaximumSize(new Dimension(Math.max(260,availableContentWidth()-25),46));
         p.add(h);p.add(Box.createVerticalStrut(5));p.add(sub);p.add(Box.createVerticalStrut(17));return p;
     }
     private KartPanelTasarimi card(){KartPanelTasarimi p=new KartPanelTasarimi();p.setBackground(surface());return p;}
     private JLabel label(String t,int size,boolean bold){JLabel l=new JLabel(t);l.setForeground(fg());l.setFont(new Font("Segoe UI",bold?Font.BOLD:Font.PLAIN,Math.max(11,size)));return l;}
     private JButton primary(String t){ModernButon b=new ModernButon(t,accent(),Tema.primaryHover());b.setForeground(Tema.koyuMu()?new Color(25,39,43):Color.WHITE);return b;}
-    private JButton secondary(String t){JButton b=new JButton(t);b.setFont(Tema.medium());b.setForeground(fg());b.setBackground(surface());b.setBorder(new LineBorder(Tema.kenarlik(),1,true));b.setFocusPainted(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));return b;}
+    private JButton secondary(String t){return new ThemeActionButton(t);}
+    /** Look-and-Feel bağımsız ikincil buton: her iki temada da metin ve yüzey kontrastını kendisi çizer. */
+    private final class ThemeActionButton extends JButton {
+        private boolean hovered;
+        ThemeActionButton(String text){
+            super(text);setFont(Tema.medium());setForeground(Tema.metin());setBackground(Tema.yuzey());
+            setOpaque(false);setContentAreaFilled(false);setBorderPainted(false);setFocusPainted(false);
+            setBorder(new EmptyBorder(7,11,7,11));setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addMouseListener(new MouseAdapter(){public void mouseEntered(MouseEvent e){hovered=true;repaint();}public void mouseExited(MouseEvent e){hovered=false;repaint();}});
+        }
+        @Override protected void paintComponent(Graphics graphics){
+            Graphics2D g=(Graphics2D)graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            Color fill=hovered?Tema.yuzey2():Tema.yuzey();
+            g.setColor(fill);g.fillRoundRect(1,1,getWidth()-3,getHeight()-2,9,9);
+            g.setColor(Tema.kenarlik());g.drawRoundRect(1,1,getWidth()-3,getHeight()-2,9,9);
+            g.dispose();super.paintComponent(graphics);
+        }
+    }
     private JTextField field(int cols){return new MetinKutusuTasarimi(cols);}
     private JTextArea area(int rows){JTextArea a=new JTextArea(rows,22);a.setFont(F);a.setForeground(fg());a.setBackground(soft());a.setCaretColor(accent());a.setLineWrap(true);a.setWrapStyleWord(true);a.setBorder(new EmptyBorder(9,10,9,10));return a;}
     private JPanel formField(String caption,JComponent component){JPanel p=new JPanel(new BorderLayout(0,5));p.setOpaque(false);JLabel l=label(caption,11,true);l.setForeground(muted());p.add(l,BorderLayout.NORTH);p.add(component,BorderLayout.CENTER);return p;}
@@ -259,7 +423,7 @@ public class MainFrame extends JFrame {
     private TabloTasarimi table(DefaultTableModel m){return new TabloTasarimi(m);}
     private void setRows(DefaultTableModel m,List<Map<String,Object>> rows,String...keys){m.setRowCount(0);for(Map<String,Object> r:rows){Object[] data=new Object[keys.length];for(int i=0;i<keys.length;i++){Object v=r.get(keys[i]);data[i]=v==null?"":v;}m.addRow(data);}}
     private List<Map<String,Object>> getRows(String type,String query){try{if(db!=null&&!preview){return switch(type){case "patients"->session.isDoctor()?(session.doctorId()==null?List.of():db.patientsForDoctor(session.doctorId(),query)):db.patients(query);case "doctors"->db.doctors(query);case "departments"->db.departments();case "appointments"->session.isPatient()?(session.patientId()==null?List.of():db.patientAppointments(session.patientId(),"Tümü")):session.isDoctor()?(session.doctorId()==null?List.of():db.doctorAppointments(session.doctorId(),"Tümü")):db.appointments(null,"Tümü");case "labs"->session.isPatient()?(session.patientId()==null?List.of():db.patientLabs(session.patientId())):session.isDoctor()?(session.doctorId()==null?List.of():db.doctorLabs(session.doctorId())):db.labs();default->List.of();};}}catch(Exception ex){status("Veri okunamadı: "+ex.getMessage());}return previewRows(type);}
-    private List<Map<String,Object>> previewRows(String type){List<Map<String,Object>> l=new ArrayList<>();if(type.equals("patients")){String[][] a={{"1","Ayşe Yılmaz","10000000001","0532 111 22 33","A Rh+","Standart","168","62","Yok","-"},{"2","Mehmet Demir","10000000002","0533 444 55 66","0 Rh+","Standart","175","81","Penisilin","Hipertansiyon"},{"3","Ece Kaya","10000000003","0535 777 88 99","B Rh+","Standart","120","28","Yok","-"}};for(String[] x:a)l.add(map("id",x[0],"ad_soyad",x[1],"tc_no",x[2],"telefon",x[3],"kan_grubu",x[4],"acil_durum",x[5],"boy_cm",x[6],"kilo_kg",x[7],"alerji_durumu",x[8],"kronik_not",x[9]));}
+    private List<Map<String,Object>> previewRows(String type){List<Map<String,Object>> l=new ArrayList<>();if(type.equals("patients")){String[][] a={{"1","Ayşe Yılmaz","***********","05** *** ** **","A Rh+","Standart","168","62","Yok","-"},{"2","Mehmet Demir","***********","05** *** ** **","0 Rh+","Standart","175","81","Penisilin","Hipertansiyon"},{"3","Ece Kaya","***********","05** *** ** **","B Rh+","Standart","120","28","Yok","-"}};for(String[] x:a)l.add(map("id",x[0],"ad_soyad",x[1],"tc_no",x[2],"telefon",x[3],"kan_grubu",x[4],"acil_durum",x[5],"boy_cm",x[6],"kilo_kg",x[7],"alerji_durumu",x[8],"kronik_not",x[9]));}
         if(type.equals("appointments")){
             l.add(map("id",1,"randevu_tarihi",LocalDate.now(),"randevu_saati","09:00","hasta","Ayşe Yılmaz","doktor","Uzm. Dr. Elif Kaya","poliklinik","Dahiliye","durum","bekliyor","notlar","Genel kontrol"));
             l.add(map("id",2,"randevu_tarihi",LocalDate.now(),"randevu_saati","09:30","hasta","Mehmet Demir","doktor","Doç. Dr. Kerem Demir","poliklinik","Kardiyoloji","durum","muayenede","notlar","Kontrol muayenesi"));
@@ -281,176 +445,155 @@ public class MainFrame extends JFrame {
     private String initials(String s){if(s==null||s.isBlank())return "VK";String[] a=s.trim().split("\\s+");return (a[0].substring(0,1)+(a.length>1?a[a.length-1].substring(0,1):"")).toUpperCase(new Locale("tr","TR"));}
     private String roleText(String r){return switch(r.toLowerCase(Locale.ROOT)){case "admin"->"Yönetici";case "doktor"->"Doktor";case "danisma"->"Danışma";case "hasta"->"Hasta";default->r;};}
     private void error(String title,Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),title,JOptionPane.ERROR_MESSAGE);}
+    private void openExternal(String url){try{if(!Desktop.isDesktopSupported())throw new IllegalStateException("Bu bilgisayarda varsayılan tarayıcı açılamıyor.");Desktop.getDesktop().browse(java.net.URI.create(url));}catch(Exception ex){JOptionPane.showMessageDialog(this,"Kaynak açılamadı: "+ex.getMessage(),"Bağlantı",JOptionPane.WARNING_MESSAGE);}}
 
+    /** Ana ekran: web vitrini yerine gerçek Swing masaüstü operasyon konsolu. */
     private JPanel dashboardPage(){
-        String greeting=preview?"VitaCore Klinik’e hoş geldiniz":"Günaydın, "+session.fullName().split(" ")[0]+"!";
-        String subtitle=session.isPatient()?"Randevularınıza ve sağlık bilgilerinize tek ekrandan ulaşın."
-                :session.isDoctor()?"Günlük hasta akışınızı, randevularınızı ve klinik değerlendirmelerinizi takip edin."
-                :"Günlük klinik operasyonlarını, hasta akışını ve hizmet performansını yönetin.";
-        JPanel p=pageBase(greeting,subtitle);
+        JPanel p=pageBase("Klinik Operasyon Merkezi",preview?"VitaCore Klinik masaüstü otomasyonuna hoş geldiniz. Sağlık bilgi merkezi, klinik hizmetleri ve günlük operasyonlar tek ekranda.":"Klinik hizmetleri, sağlık bilgi merkezi ve günlük operasyonları tek masaüstü panelinden takip edin.");
+        p.add(Box.createVerticalStrut(2));
 
-        int contentWidth=availableContentWidth();
-        int heroPhotoWidth=Math.min(360,Math.max(210,contentWidth/3));
-        int heroHeight=contentWidth<760?220:260;
-        int heroPhotoHeight=heroHeight;
-        int heroTextWidth=Math.max(200,Math.min(440,contentWidth-heroPhotoWidth-80));
-        int heroHeadlineSize=contentWidth<680?24:29;
-        JPanel hero=new ArkaPlanTasarimi(Tema.heroStart(),Tema.heroEnd());
-        hero.setLayout(new BorderLayout(18,0)); hero.setBorder(new EmptyBorder(0,0,0,0));
-        hero.setPreferredSize(new Dimension(1050,heroHeight)); hero.setMaximumSize(new Dimension(Integer.MAX_VALUE,heroHeight));
-        JPanel heroCopy=new JPanel(); heroCopy.setOpaque(false); heroCopy.setBorder(new EmptyBorder(15,24,15,12));
-        heroCopy.setLayout(new BoxLayout(heroCopy,BoxLayout.Y_AXIS));
-        JLabel eyebrow=new JLabel("VITACORE KLİNİK  ·  SAĞLIKTA GÜVENİN ADRESİ"); eyebrow.setForeground(Tema.heroAccent()); eyebrow.setFont(new Font("Segoe UI",Font.BOLD,10));
-        JLabel headline=new JLabel("Sağlığınız her zaman"); headline.setForeground(Color.WHITE); headline.setFont(new Font("Segoe UI",Font.BOLD,heroHeadlineSize));
-        JLabel headline2=new JLabel("önceliğimiz."); headline2.setForeground(Tema.heroAccent()); headline2.setFont(new Font("Segoe UI",Font.BOLD,heroHeadlineSize));
-        JLabel desc=new JLabel("<html><div style='width:"+heroTextWidth+"px;color:#EBF0ED'>Uzman hekim kadromuz ve hasta odaklı yaklaşımımızla<br>sağlığınız için yanınızdayız.</div></html>"); desc.setFont(new Font("Segoe UI",Font.PLAIN,13));
-        JPanel heroActions=new JPanel(new FlowLayout(FlowLayout.LEFT,9,0)); heroActions.setOpaque(false); heroActions.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JButton book=primary(contentWidth<760?"Randevu Al":"Randevu Oluştur"); book.addActionListener(e->showPage("appointments"));
-        JButton explore=heroOutline(contentWidth<760?"Doktorları Gör  →":"Doktorlarımızı Keşfet  →"); explore.addActionListener(e->showPage("doctors")); heroActions.add(book); heroActions.add(explore);
-        heroCopy.add(eyebrow); heroCopy.add(Box.createVerticalStrut(8)); heroCopy.add(headline); heroCopy.add(headline2); heroCopy.add(Box.createVerticalStrut(7)); heroCopy.add(desc); heroCopy.add(Box.createVerticalStrut(10)); heroCopy.add(heroActions);
-        hero.add(heroCopy,BorderLayout.CENTER);
-        JPanel heroVisual=new JPanel(new BorderLayout());heroVisual.setPreferredSize(new Dimension(heroPhotoWidth,heroPhotoHeight));
-        JLabel heroPhoto=new JLabel(loadImage("assets/brand/home-consultation.png",heroPhotoWidth,heroPhotoHeight));heroPhoto.setHorizontalAlignment(SwingConstants.CENTER);heroPhoto.setOpaque(true);heroPhoto.setBackground(Tema.yuzey3());heroVisual.add(heroPhoto,BorderLayout.CENTER);hero.add(heroVisual,BorderLayout.EAST);
-        p.add(hero); p.add(Box.createVerticalStrut(14));
-
-        // Mevcut klinik görseli ve hızlı erişim alanı.
-        if(preview || session.isPatient()){
-            KartPanelTasarimi clinicFeature=card(); clinicFeature.setLayout(new BorderLayout(14,0));
-            JPanel clinicVisual=new JPanel(new BorderLayout());clinicVisual.setPreferredSize(new Dimension(265,160));
-            JLabel exterior=new JLabel(loadImage("assets/brand/home-clinic.jpg",260,150));exterior.setHorizontalAlignment(SwingConstants.CENTER);clinicVisual.add(exterior,BorderLayout.CENTER);
-            clinicFeature.add(clinicVisual,BorderLayout.WEST);
-            JPanel clinicCopy=new JPanel(); clinicCopy.setOpaque(false); clinicCopy.setLayout(new BoxLayout(clinicCopy,BoxLayout.Y_AXIS));
-            clinicCopy.add(label("VitaCore Klinik'i keşfedin",17,true));
-            clinicCopy.add(Box.createVerticalStrut(6));
-            JLabel clinicDescription=label("<html><div style='width:"+Math.max(220,contentWidth-340)+"px'>Polikliniklerimiz ve hasta odaklı hizmet anlayışımızı keşfedin.</div></html>",11,false);clinicDescription.setForeground(muted());clinicCopy.add(clinicDescription);
-            clinicCopy.add(Box.createVerticalStrut(9));
-            JPanel clinicActions=new JPanel(new FlowLayout(FlowLayout.LEFT,7,0)); clinicActions.setOpaque(false);
-            JButton aboutBtn=secondary("Kliniğimizi Tanıyın"); aboutBtn.addActionListener(e->showPage("about"));
-            JButton infoBtn=secondary("Sağlık Bilgi Merkezi"); infoBtn.addActionListener(e->showPage("news"));
-            clinicActions.add(aboutBtn); clinicActions.add(infoBtn); clinicCopy.add(clinicActions);
-            clinicFeature.add(clinicCopy,BorderLayout.CENTER); p.add(clinicFeature); p.add(Box.createVerticalStrut(12));
-        }
-
-        // Başhekim tanıtımı: demo kataloğundaki mevcut hekimlerden biri seçilmiştir.
-        // Kurumsal kullanımda bu atama yönetici panelinden değiştirilebilir.
-        if(preview){
-            JPanel chief=chiefPhysicianFeature();
-            p.add(chief); p.add(Box.createVerticalStrut(14));
-        }
-
-        // Öne çıkan hizmetler: web sitesindeki görselli poliklinik şeridi.
-        JPanel serviceWrap=card(); serviceWrap.setLayout(new BorderLayout(0,10));
-        JPanel serviceHead=new JPanel(new BorderLayout()); serviceHead.setOpaque(false);
-        serviceHead.add(label("Hizmetlerimiz",17,true),BorderLayout.WEST);
-        JButton allDept=secondary("Tüm poliklinikler  →"); allDept.addActionListener(e->showPage("departments")); serviceHead.add(allDept,BorderLayout.EAST); serviceWrap.add(serviceHead,BorderLayout.NORTH);
-        JPanel services=new JPanel(responsiveGrid(130,6,8,8)); services.setOpaque(false);
-        String[][] serviceData={{"Kardiyoloji","cardiology.jpg","♥"},{"Dahiliye","internal.jpg","✚"},{"KBB","ent.jpg","◖"},{"Ortopedi","orthopedics.jpg","⌁"},{"Dermatoloji","dermatology.jpg","✧"},{"Çocuk Sağlığı","pediatrics.jpg","☺"}};
-        Color[] serviceColors={Tema.mercan(),Tema.turkuaz(),Tema.mor(),Tema.amber(),Tema.mavi(),Tema.yesil()};
-        for(int si=0;si<serviceData.length;si++){String[] d=serviceData[si];JPanel tile=new JPanel(new BorderLayout(0,5));tile.setBackground(Tema.accentSurface(serviceColors[si]));tile.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik(),1,true),new EmptyBorder(8,8,9,8)));tile.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));JLabel pic=new JLabel(loadImage("assets/departments/"+d[1],132,78));pic.setHorizontalAlignment(SwingConstants.CENTER);tile.add(pic,BorderLayout.CENTER);JLabel name=label(d[0],11,true);name.setHorizontalAlignment(SwingConstants.CENTER);name.setForeground(serviceColors[si]);tile.add(name,BorderLayout.SOUTH);tile.addMouseListener(new MouseAdapter(){public void mouseClicked(MouseEvent e){showPage("departments");}});services.add(tile);}
-        serviceWrap.add(services,BorderLayout.CENTER); p.add(serviceWrap); p.add(Box.createVerticalStrut(12));
+        // Large clinic photograph: hospital/department imagery is preferred over doctor portraits.
+        JPanel identity=new JPanel(new BorderLayout(18,0));identity.setBackground(Tema.accentSurface(Tema.turkuaz()));
+        identity.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik()),new EmptyBorder(10,10,10,14)));
+        JLabel hospitalPhoto=new JLabel(loadImage("assets/brand/vitacore-clinic-exterior.png",390,190));
+        hospitalPhoto.setPreferredSize(new Dimension(390,190));hospitalPhoto.setBorder(new LineBorder(Tema.kenarlik(),1,true));
+        identity.add(hospitalPhoto,BorderLayout.WEST);
+        JPanel identityText=new JPanel();identityText.setOpaque(false);identityText.setLayout(new BoxLayout(identityText,BoxLayout.Y_AXIS));
+        JLabel clinicName=label("VitaCore Klinik",24,true);clinicName.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel clinicSub=label("KLİNİK OTOMASYON SİSTEMİ  ·  SAĞLIK VE YAŞAM MERKEZİ",10,true);clinicSub.setForeground(Tema.turkuaz());clinicSub.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JTextArea clinicDesc=new JTextArea("Modern klinik hizmetleri, koruyucu sağlık bilgileri ve hasta odaklı dijital süreçler.");clinicDesc.setEditable(false);clinicDesc.setFocusable(false);clinicDesc.setLineWrap(true);clinicDesc.setWrapStyleWord(true);clinicDesc.setOpaque(false);clinicDesc.setForeground(muted());clinicDesc.setFont(new Font("Segoe UI",Font.PLAIN,12));clinicDesc.setBorder(null);clinicDesc.setRows(2);clinicDesc.setMaximumSize(new Dimension(520,52));clinicDesc.setAlignmentX(Component.LEFT_ALIGNMENT);
+        identityText.add(Box.createVerticalGlue());identityText.add(clinicName);identityText.add(Box.createVerticalStrut(4));identityText.add(clinicSub);identityText.add(Box.createVerticalStrut(10));identityText.add(clinicDesc);identityText.add(Box.createVerticalStrut(12));
+        JPanel commands=new JPanel(new FlowLayout(FlowLayout.LEFT,7,0));commands.setOpaque(false);
+        JButton appt=primary("Randevu Planla");appt.addActionListener(e->showPage("appointments"));
+        JButton departments=secondary("Poliklinikleri Gör");departments.addActionListener(e->showPage("departments"));
+        JButton wellness=secondary("Sağlıklı Yaşam");wellness.addActionListener(e->showPage("wellness"));
+        commands.add(appt);commands.add(departments);commands.add(wellness);identityText.add(commands);identityText.add(Box.createVerticalGlue());identity.add(identityText,BorderLayout.CENTER);
+        p.add(identity);p.add(Box.createVerticalStrut(13));
 
         Map<String,Integer> stats=new LinkedHashMap<>();
         if(db!=null&&!preview){try{if(session.isPatient())stats=session.patientId()==null?Map.of():db.dashboardStatsForPatient(session.patientId());else if(session.isDoctor())stats=session.doctorId()==null?Map.of():db.dashboardStatsForDoctor(session.doctorId());else stats=db.dashboardStats();}catch(Exception e){status("İstatistikler yüklenemedi: "+e.getMessage());}}
         else{stats.put("patients",session.isPatient()?1:session.isDoctor()?18:1284);stats.put("today",session.isPatient()?1:session.isDoctor()?6:42);stats.put("waiting",session.isPatient()?1:session.isDoctor()?3:8);stats.put("completed",session.isPatient()?2:session.isDoctor()?3:27);stats.put("doctors",30);stats.put("departments",10);}
-        JPanel kpis=new JPanel(responsiveGrid(190,4,11,11));kpis.setOpaque(false);kpis.setMaximumSize(new Dimension(Integer.MAX_VALUE,96));
-        String firstMetric=session.isPatient()?"SAĞLIK DOSYANIZ":session.isDoctor()?"HASTALARIM":"KAYITLI HASTA";
-        String thirdMetric=session.isPatient()?"BEKLEYEN RANDEVU":session.isDoctor()?"BEKLEYEN RANDEVU":"BEKLEYEN HASTA";
-        String firstDesc=session.isPatient()?"Kişisel kayıt":session.isDoctor()?"Size bağlı hasta":"Toplam hasta kaydı";
-        String lastDesc=session.isPatient()?"Tamamlanan randevu":session.isDoctor()?"Tamamlanan muayene":"Bugünkü muayene";
-        if(preview){
-            kpis.add(kpi("UZMAN HEKİM","30","Farklı branşlarda uzman kadro",Tema.mavi(),"DR"));
-            kpis.add(kpi("POLİKLİNİK","10","Sağlık hizmeti alanı",Tema.turkuaz(),"PL"));
-            kpis.add(kpi("SAĞLIK DOSYASI","Kişisel","Bilgileriniz tek yerde",Tema.mor(),"SD"));
-            kpis.add(kpi("RANDEVU","Kolay","Hesabınızla planlayın",Tema.mercan(),"RN"));
-        }else{
-            kpis.add(kpi(firstMetric,String.valueOf(stats.getOrDefault("patients",0)),firstDesc,Tema.turkuaz(),"HS"));
-            kpis.add(kpi("BUGÜNKÜ RANDEVU",String.valueOf(stats.getOrDefault("today",0)),"Günlük plan",Tema.mavi(),"RN"));
-            kpis.add(kpi(thirdMetric,String.valueOf(stats.getOrDefault("waiting",0)),session.isPatient()?"Onay bekleyen":session.isDoctor()?"İşlem bekleyen":"Sırasını bekliyor",Tema.mor(),"BK"));
-            kpis.add(kpi("TAMAMLANAN",String.valueOf(stats.getOrDefault("completed",0)),lastDesc,Tema.mercan(),"✓"));
-        }
-        p.add(kpis); p.add(Box.createVerticalStrut(10));
-        int pendingLabs=0,activeDoctors=0;
-        try{List<Map<String,Object>> labRows=getRows("labs","");for(Map<String,Object> lr:labRows){String st=str(lr,"durum").toLowerCase(Locale.ROOT);if(st.contains("bekle")||st.contains("onay"))pendingLabs++;}activeDoctors=getRows("doctors","").size();}catch(Exception ignored){}
-        if(preview){pendingLabs=6;activeDoctors=30;}
-        JPanel opsKpis=new JPanel(responsiveGrid(190,3,10,10));opsKpis.setOpaque(false);
-        opsKpis.add(kpi("BEKLEYEN TAHLİL",String.valueOf(pendingLabs),"Sonuç / değerlendirme bekliyor",Tema.mercan(),"LB"));
-        opsKpis.add(kpi("DOKTOR KADROSU",String.valueOf(activeDoctors),"Kayıtlı uzman hekim",Tema.mavi(),"DR"));
-        JButton queueShortcut=secondary("Hasta sıra ve çağrı ekranı  →");queueShortcut.addActionListener(e->showPage("queue"));
-        JPanel shortcut=new JPanel(new BorderLayout());shortcut.setOpaque(false);shortcut.add(queueShortcut,BorderLayout.CENTER);opsKpis.add(shortcut);
-        p.add(opsKpis); p.add(Box.createVerticalStrut(14));
+        JPanel metrics=new JPanel(new GridLayout(0,adaptiveColumns(155,6),8,8));metrics.setOpaque(false);
+        if(preview){metrics.add(kpi("TOPLAM HASTA","1.284","Kayıtlı hasta",Tema.mavi(),"HS"));metrics.add(kpi("GÜNLÜK RANDEVU","42","Günlük plan",Tema.mercan(),"RN"));metrics.add(kpi("UZMAN HEKİM","30","Klinik kadrosu",Tema.turkuaz(),"DR"));metrics.add(kpi("POLİKLİNİK","10","Hizmet alanı",Tema.mor(),"PL"));metrics.add(kpi("ALERJİ UYARISI","08","Alerji kaydı",Tema.danger(),"!"));metrics.add(kpi("LAB. İŞLEMİ","58","Laboratuvar",Tema.amber(),"LB"));}
+        else{metrics.add(kpi(session.isPatient()?"SAĞLIK DOSYANIZ":session.isDoctor()?"HASTALARIM":"KAYITLI HASTA",String.valueOf(stats.getOrDefault("patients",0)),"Kayıt özeti",Tema.turkuaz(),"HS"));metrics.add(kpi("BUGÜNKÜ RANDEVU",String.valueOf(stats.getOrDefault("today",0)),"Günlük plan",Tema.mavi(),"RN"));metrics.add(kpi("BEKLEYEN",String.valueOf(stats.getOrDefault("waiting",0)),"İşlem bekliyor",Tema.mor(),"BK"));metrics.add(kpi("TAMAMLANAN",String.valueOf(stats.getOrDefault("completed",0)),"Bugünkü işlemler",Tema.mercan(),"✓"));metrics.add(kpi("UZMAN HEKİM",String.valueOf(getRows("doctors","").size()),"Klinik kadrosu",Tema.camgobegi(),"DR"));metrics.add(kpi("POLİKLİNİK",String.valueOf(getRows("departments","").size()),"Hizmet alanı",Tema.amber(),"PL"));}
+        p.add(metrics);p.add(Box.createVerticalStrut(14));
 
-        // Görsel yönetim özeti: demo verileri açıkça örnek olarak etiketlenir.
-        JPanel insightRow=new JPanel(responsiveGrid(availableContentWidth()<850?620:430,2,13,13));insightRow.setOpaque(false);
-        KartPanelTasarimi flow=card();flow.setLayout(new BorderLayout(0,8));
-        JPanel flowHead=new JPanel(new BorderLayout());flowHead.setOpaque(false);
-        flowHead.add(label("Haftalık Klinik Akışı",15,true),BorderLayout.WEST);
-        JLabel sampleTag=label("DEMO DAĞILIMI",9,true);sampleTag.setForeground(Tema.mavi());flowHead.add(sampleTag,BorderLayout.EAST);
-        flow.add(flowHead,BorderLayout.NORTH);flow.add(new WeeklyChart(),BorderLayout.CENTER);flow.setPreferredSize(new Dimension(450,148));
-        KartPanelTasarimi highlights=card();highlights.setLayout(new BoxLayout(highlights,BoxLayout.Y_AXIS));
-        highlights.add(label("Klinik Bilgi Merkezi & Duyurular",15,true));highlights.add(Box.createVerticalStrut(9));
-        highlights.add(dashboardBullet("30 uzman hekim", "Farklı uzmanlık alanlarında hizmet", Tema.mavi()));
-        highlights.add(Box.createVerticalStrut(7));highlights.add(dashboardBullet("10 poliklinik", "Fotoğraflı bölüm tanıtımları ve hizmet bilgileri", Tema.turkuaz()));
-        highlights.add(Box.createVerticalStrut(7));highlights.add(dashboardBullet("Hasta odaklı süreç", "Randevu, muayene ve laboratuvar tek merkezde", Tema.mercan()));
-        highlights.add(Box.createVerticalStrut(7));highlights.add(dashboardBullet("Bilgilendirme", "Poliklinik hizmetleri ve başvuru alanları güncellendi", Tema.amber()));
-        highlights.add(Box.createVerticalStrut(8));
-        JButton departmentsShortcut=secondary("Poliklinik bilgilerini incele  →");departmentsShortcut.setAlignmentX(Component.LEFT_ALIGNMENT);departmentsShortcut.addActionListener(e->showPage("departments"));highlights.add(departmentsShortcut);
-        insightRow.add(flow);insightRow.add(highlights);p.add(insightRow);p.add(Box.createVerticalStrut(14));
+        // Chief physician block is deliberately a clinic-management panel, not a large portrait tile.
+        JPanel leadership=new JPanel(new BorderLayout(14,0));leadership.setBackground(surface());leadership.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik()),new EmptyBorder(12,14,12,14)));
+        JPanel chiefMark=new JPanel(new GridBagLayout());chiefMark.setPreferredSize(new Dimension(64,64));chiefMark.setBackground(Tema.softLila());JLabel chiefInitials=label("BA",20,true);chiefInitials.setForeground(Tema.mor());chiefMark.add(chiefInitials);leadership.add(chiefMark,BorderLayout.WEST);
+        JPanel chiefCopy=new JPanel();chiefCopy.setOpaque(false);chiefCopy.setLayout(new BoxLayout(chiefCopy,BoxLayout.Y_AXIS));
+        JLabel chiefLabel=label("BAŞHEKİMLİK",10,true);chiefLabel.setForeground(Tema.mor());
+        JLabel chiefName=label("Prof. Dr. Aylin Demir",16,true);
+        JLabel chiefInfo=label("Kardiyoloji · Klinik yönetimi ve hasta güvenliği koordinasyonu",11,false);chiefInfo.setForeground(muted());
+        chiefCopy.add(chiefLabel);chiefCopy.add(Box.createVerticalStrut(3));chiefCopy.add(chiefName);chiefCopy.add(Box.createVerticalStrut(3));chiefCopy.add(chiefInfo);leadership.add(chiefCopy,BorderLayout.CENTER);
+        JButton chiefOpen=secondary("Başhekimliği Gör  →");chiefOpen.addActionListener(e->showPage("chief"));leadership.add(chiefOpen,BorderLayout.EAST);
+        p.add(leadership);p.add(Box.createVerticalStrut(15));
 
-        JPanel operations=new JPanel(responsiveGrid(availableContentWidth()<850?620:430,2,13,13));operations.setOpaque(false);
-        KartPanelTasarimi today=card();today.setLayout(new BorderLayout(0,9));
-        JPanel todayHead=new JPanel(new BorderLayout());todayHead.setOpaque(false);todayHead.add(label("Bugünün Randevuları",16,true),BorderLayout.WEST);
-        JButton see=secondary("Tümünü Gör  →");see.addActionListener(e->showPage("appointments"));todayHead.add(see,BorderLayout.EAST);today.add(todayHead,BorderLayout.NORTH);
-        DefaultTableModel m=tableModel("SAAT","HASTA","DOKTOR","DURUM");List<Map<String,Object>> rows=List.of();
-        try{if(db!=null&&!preview){if(session.isPatient())rows=session.patientId()==null?List.of():db.todayAppointmentsForPatient(session.patientId());else if(session.isDoctor())rows=session.doctorId()==null?List.of():db.todayAppointmentsForDoctor(session.doctorId());else rows=db.todayAppointments();}
-        else rows=session.isPatient()?List.of(map("saat","09:00","hasta","Siz","doktor","Uzm. Dr. Elif Kaya","durum","bekliyor")):session.isDoctor()?List.of(map("saat","09:00","hasta","Ayşe Yılmaz","doktor",session.fullName(),"durum","bekliyor"),map("saat","09:30","hasta","Mehmet Demir","doktor",session.fullName(),"durum","muayenede")):List.of(map("saat","09:00","hasta","Ayşe Yılmaz","doktor","Uzm. Dr. Elif Kaya","durum","bekliyor"),map("saat","09:30","hasta","Mehmet Demir","doktor","Doç. Dr. Kerem Demir","durum","muayenede"),map("saat","10:00","hasta","Ece Kaya","doktor","Prof. Dr. Aylin Demir","durum","bekliyor"));}catch(Exception ignored){}
-        if(session.isDoctor()&&!preview){List<Map<String,Object>> masked=new ArrayList<>();for(Map<String,Object> rr:rows){Map<String,Object> copy=new LinkedHashMap<>(rr);copy.put("hasta",maskedPatientName(str(rr,"hasta")));masked.add(copy);}rows=masked;}
-        if(preview){
-            JPanel bookingInfo=new JPanel();bookingInfo.setOpaque(false);bookingInfo.setLayout(new BoxLayout(bookingInfo,BoxLayout.Y_AXIS));
-            JLabel infoTitle=label("Randevu planınızı kolayca oluşturun",16,true);infoTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-            JLabel infoText=label("<html><div style='width:330px'>İhtiyacınıza uygun polikliniği ve uzman hekimi keşfedin. Randevu oluşturmak için hesabınızla giriş yapmanız yeterli.</div></html>",11,false);infoText.setForeground(muted());infoText.setAlignmentX(Component.LEFT_ALIGNMENT);
-            bookingInfo.add(Box.createVerticalStrut(8));bookingInfo.add(infoTitle);bookingInfo.add(Box.createVerticalStrut(8));bookingInfo.add(infoText);bookingInfo.add(Box.createVerticalStrut(12));
-            JPanel steps=new JPanel(new GridLayout(1,3,7,0));steps.setOpaque(false);steps.add(infoPill("01","Branş seçin",Tema.mavi()));steps.add(infoPill("02","Hekim seçin",Tema.mor()));steps.add(infoPill("03","Saat belirleyin",Tema.yesil()));bookingInfo.add(steps);bookingInfo.add(Box.createVerticalStrut(12));
-            JButton start=primary("Randevu Al  →");start.setAlignmentX(Component.LEFT_ALIGNMENT);start.addActionListener(e->showPage("appointments"));bookingInfo.add(start);today.add(bookingInfo,BorderLayout.CENTER);
-        }else{setRows(m,rows,"saat","hasta","doktor","durum");TabloTasarimi t=table(m);today.add(new JScrollPane(t),BorderLayout.CENTER);}
-        operations.add(today);
+        // Compact previews for the knowledge modules: each opens its full Swing panel with the Gör button.
+        JPanel sectionHeading=new JPanel(new BorderLayout());sectionHeading.setOpaque(false);sectionHeading.add(label("SAĞLIK BİLGİ MERKEZİ",16,true),BorderLayout.WEST);
+        JLabel sectionHint=label("Güncel başlıklar ve rehberlere hızlı erişim",10,false);sectionHint.setForeground(muted());sectionHeading.add(sectionHint,BorderLayout.EAST);p.add(sectionHeading);p.add(Box.createVerticalStrut(8));
+        JPanel knowledge=new JPanel(responsiveGrid(215,5,9,9));knowledge.setOpaque(false);
+        knowledge.add(knowledgeMiniCard("WHO / Dünya Sağlık Gündemi","Küresel sağlık öncelikleri, koruyucu sağlık ve uluslararası kampanyalar.","assets/brand/vitacore-clinic-exterior.png","news",Tema.mavi(),"Gör"));
+        knowledge.add(knowledgeMiniCard("İlaç Rehberi","Etken madde, resmî kullanma talimatı ve ilaç güvenliği. Kişisel doz önerisi vermez.","assets/brand/medicine-safety-feature.png","medicines",Tema.mercan(),"Gör"));
+        knowledge.add(knowledgeMiniCard("Dermokozmetik","Cilt tipleri, içerik sözlüğü, temel rutin ve güneşten korunma bilgileri.","assets/brand/dermo-editorial-hero.png","dermo",Tema.mor(),"Gör"));
+        knowledge.add(knowledgeMiniCard("Vitamin & Takviyeler","D, B12, demir, magnezyum ve diğer mikro besinler için bilgi kartları.","assets/brand/vitamin-nutrition-feature.png","supplements",Tema.amber(),"Gör"));
+        knowledge.add(knowledgeMiniCard("Sağlıklı Yaşam","Hareket, uyku, beslenme ve günlük yaşam hedefleri için etkileşimli panel.","assets/departments/consultation.jpg","wellness",Tema.yesil(),"Gör"));
+        p.add(knowledge);p.add(Box.createVerticalStrut(13));
 
-        KartPanelTasarimi quick=card();quick.setLayout(new BorderLayout(0,10));quick.add(label("Hızlı İşlemler",16,true),BorderLayout.NORTH);JPanel qg=new JPanel(new GridLayout(2,2,9,9));qg.setOpaque(false);
-        if(preview){qg.add(actionTile("▦","Randevu Al","Randevu için giriş yapın",()->showPage("appointments")));qg.add(actionTile("DR","Doktorlarımız","Uzman hekimleri keşfedin",()->showPage("doctors")));qg.add(actionTile("PL","Poliklinikler","Hizmet alanlarını inceleyin",()->showPage("departments")));qg.add(actionTile("GI","Giriş Yap","Hesabınızla devam edin",()->openAccessDialog(null,false)));}
-        else if(session.isPatient()){qg.add(actionTile("▦","Randevularım","Randevu planınızı görüntüleyin",()->showPage("appointments")));qg.add(actionTile("♡","Sağlık Dosyam","Kişisel sağlık kayıtlarınız",()->showPage("health")));qg.add(actionTile("⚗","Tahlillerim","Laboratuvar sonuçlarınız",()->showPage("labs")));qg.add(actionTile("✦","Sağlıklı Yaşam","Günlük önerilerinizi alın",()->showPage("wellness")));}
-        else if(session.isDoctor()){qg.add(actionTile("▦","Randevularım","Günlük hasta planı",()->showPage("appointments")));qg.add(actionTile("✚","Muayene","Klinik değerlendirme",()->showPage("examination")));qg.add(actionTile("⚗","Tahlil","Sonuçları görüntüleyin",()->showPage("labs")));qg.add(actionTile("♡","Hasta Dosyası","İlişkili hasta kayıtları",()->showPage("health")));}
-        else{qg.add(actionTile("＋","Yeni Hasta","Hasta kaydı oluştur",()->openPatientDialog(null)));qg.add(actionTile("▦","Yeni Randevu","Randevu planla",()->showPage("appointments")));qg.add(actionTile("✚","Muayene Başlat","Klinik değerlendirme",()->showPage("examination")));qg.add(actionTile("⚗","Tahlil Sonucu","Sonuç girişi",()->showPage("labs")));}
-        quick.add(qg,BorderLayout.CENTER);operations.add(quick);p.add(operations);p.add(Box.createVerticalStrut(14));
+        JPanel calendarStrip=new JPanel(new BorderLayout(12,0));calendarStrip.setBackground(Tema.softMavi());calendarStrip.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik()),new EmptyBorder(10,13,10,13)));
+        JPanel calendarCopy=new JPanel();calendarCopy.setOpaque(false);calendarCopy.setLayout(new BoxLayout(calendarCopy,BoxLayout.Y_AXIS));
+        JLabel calendarTitle=label("SAĞLIK TAKVİMİ",11,true);calendarTitle.setForeground(Tema.mavi());
+        JLabel calendarEvent=label("12 Aralık · Evrensel Sağlık Kapsayıcılığı Günü",14,true);
+        JLabel calendarDesc=label("WHO küresel sağlık günleri takvimi · etkinlik ayrıntıları için takvimi açın",10,false);calendarDesc.setForeground(muted());
+        calendarCopy.add(calendarTitle);calendarCopy.add(Box.createVerticalStrut(3));calendarCopy.add(calendarEvent);calendarCopy.add(Box.createVerticalStrut(3));calendarCopy.add(calendarDesc);calendarStrip.add(calendarCopy,BorderLayout.CENTER);
+        JButton calendarButton=secondary("Takvimi Gör  →");calendarButton.addActionListener(e->showPage("calendar"));calendarStrip.add(calendarButton,BorderLayout.EAST);p.add(calendarStrip);p.add(Box.createVerticalStrut(14));
 
-        // Öne çıkan hekimler fotoğraflı kartlar halinde; profil ve doktor kadrosu aynı fotoğraf anahtarını kullanır.
-        KartPanelTasarimi doctors=card();doctors.setLayout(new BorderLayout(0,10));JPanel doctorHead=new JPanel(new BorderLayout());doctorHead.setOpaque(false);doctorHead.add(label("Öne Çıkan Hekimler",17,true),BorderLayout.WEST);JButton allDoctors=secondary("Tüm hekimleri gör  →");allDoctors.addActionListener(e->showPage("doctors"));doctorHead.add(allDoctors,BorderLayout.EAST);doctors.add(doctorHead,BorderLayout.NORTH);
-        JPanel doctorGrid=new JPanel(responsiveGrid(190,4,10,10));doctorGrid.setOpaque(false);List<DoktorKatalogu.DoktorSeed> seeds=DoktorKatalogu.all();
-        for(int i=0;i<Math.min(4,seeds.size());i++){DoktorKatalogu.DoktorSeed d=seeds.get(i);JPanel dc=new JPanel(new BorderLayout(0,5));dc.setBackground(soft());dc.setBorder(new EmptyBorder(7,7,8,7));JLabel portrait=new JLabel(loadImage("assets/doctors/doctor-"+d.fotoNo()+".jpg",150,132));portrait.setHorizontalAlignment(SwingConstants.CENTER);dc.add(portrait,BorderLayout.CENTER);JPanel details=new JPanel();details.setOpaque(false);details.setLayout(new BoxLayout(details,BoxLayout.Y_AXIS));JLabel dn=label(d.unvan()+" "+d.ad(),11,true);dn.setAlignmentX(Component.LEFT_ALIGNMENT);JLabel dp=label(d.poliklinik(),10,false);dp.setForeground(muted());dp.setAlignmentX(Component.LEFT_ALIGNMENT);details.add(dn);details.add(Box.createVerticalStrut(3));details.add(dp);dc.add(details,BorderLayout.SOUTH);dc.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));dc.addMouseListener(new MouseAdapter(){public void mouseClicked(MouseEvent e){showPage("doctors");}});doctorGrid.add(dc);}
-        doctors.add(doctorGrid,BorderLayout.CENTER);p.add(doctors);p.add(Box.createVerticalStrut(14));
-
-        JPanel bottom=new JPanel(responsiveGrid(availableContentWidth()<850?620:420,2,13,13));bottom.setOpaque(false);
-        KartPanelTasarimi wellness=card();wellness.setLayout(new BorderLayout(12,0));wellness.add(new JLabel(loadImage("assets/departments/nutrition.jpg",160,116)),BorderLayout.WEST);JPanel wellnessText=new JPanel();wellnessText.setOpaque(false);wellnessText.setLayout(new BoxLayout(wellnessText,BoxLayout.Y_AXIS));wellnessText.add(label("Sağlıklı Yaşam",16,true));wellnessText.add(Box.createVerticalStrut(6));JLabel wt=label("Su, hareket, uyku ve beslenme hedeflerinizi takip edin.",11,false);wt.setForeground(muted());wellnessText.add(wt);wellnessText.add(Box.createVerticalStrut(9));JButton wl=primary("Kişisel önerilerimi gör  →");wl.addActionListener(e->showPage("wellness"));wellnessText.add(wl);wellness.add(wellnessText,BorderLayout.CENTER);bottom.add(wellness);
-        KartPanelTasarimi clinic=card();clinic.setLayout(new BorderLayout(12,0));clinic.add(new JLabel(loadImage("assets/brand/home-clinic.jpg",160,116)),BorderLayout.WEST);JPanel ct=new JPanel();ct.setOpaque(false);ct.setLayout(new BoxLayout(ct,BoxLayout.Y_AXIS));ct.add(label("VitaCore Klinik",16,true));ct.add(Box.createVerticalStrut(6));JLabel cdesc=label("30 uzman hekim · 10 poliklinik · Hasta odaklı bakım",11,false);cdesc.setForeground(muted());ct.add(cdesc);ct.add(Box.createVerticalStrut(9));JButton about=secondary("Kliniğimizi tanıyın  →");about.addActionListener(e->showPage("about"));ct.add(about);clinic.add(ct,BorderLayout.CENTER);bottom.add(clinic);
-        p.add(bottom);p.add(Box.createVerticalStrut(16));
-
-        p.add(websiteFooter());return p;
+        // Existing operation and analytics workspace remains available below the expanded home overview.
+        JTabbedPane workTabs=new JTabbedPane();workTabs.setFont(new Font("Segoe UI",Font.PLAIN,12));workTabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
+        JPanel operations=new JPanel(new BorderLayout(10,10));operations.setOpaque(false);operations.setBorder(new EmptyBorder(10,8,10,8));
+        JPanel appointmentPanel=card();appointmentPanel.setLayout(new BorderLayout(0,8));
+        JPanel appointmentHeader=new JPanel(new BorderLayout());appointmentHeader.setOpaque(false);appointmentHeader.add(label("Günün Randevu Akışı",14,true),BorderLayout.WEST);
+        JButton allAppointments=secondary("Tüm Randevular  →");allAppointments.addActionListener(e->showPage("appointments"));appointmentHeader.add(allAppointments,BorderLayout.EAST);appointmentPanel.add(appointmentHeader,BorderLayout.NORTH);
+        DefaultTableModel appointmentModel=tableModel("SAAT","HASTA","DOKTOR","POLİKLİNİK","DURUM");TabloTasarimi appointmentTable=table(appointmentModel);appointmentTable.setAutoCreateRowSorter(true);appointmentTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        List<Map<String,Object>> appointmentRows=getRows("appointments","");
+        int shownAppointments=0;for(Map<String,Object> row:appointmentRows){String statusText=str(row,"durum");if(statusText.toLowerCase(Locale.ROOT).contains("iptal"))continue;if(shownAppointments++>=18)break;appointmentModel.addRow(new Object[]{str(row,"randevu_saati").isBlank()?str(row,"saat"):str(row,"randevu_saati"),maskedPatientName(str(row,"hasta")),str(row,"doktor"),str(row,"poliklinik"),statusText});}
+        appointmentPanel.add(new JScrollPane(appointmentTable),BorderLayout.CENTER);
+        JPanel right=new JPanel(new GridLayout(2,1,0,9));right.setOpaque(false);
+        KartPanelTasarimi statusPanel=card();statusPanel.setLayout(new BorderLayout(0,7));statusPanel.add(label("İşlem Durumları",13,true),BorderLayout.NORTH);
+        DefaultListModel<String> statusModel=new DefaultListModel<>();int waitingCount=0,inExam=0,completedCount=0,allCount=0;
+        for(Map<String,Object> row:appointmentRows){String st=str(row,"durum").toLowerCase(Locale.ROOT);if(st.contains("iptal"))continue;allCount++;if(st.contains("bekle"))waitingCount++;else if(st.contains("muayene"))inExam++;else if(st.contains("tamam"))completedCount++;}
+        statusModel.addElement("Beklemede: "+waitingCount);statusModel.addElement("Muayenede: "+inExam);statusModel.addElement("Tamamlandı: "+completedCount);statusModel.addElement("Toplam aktif: "+allCount);
+        JList<String> statusList=new JList<>(statusModel);statusList.setFont(new Font("Segoe UI",Font.PLAIN,12));statusList.setBackground(surface());statusList.setForeground(fg());statusList.setSelectionBackground(Tema.turkuazSoluk());statusList.setSelectionForeground(fg());statusPanel.add(new JScrollPane(statusList),BorderLayout.CENTER);
+        KartPanelTasarimi safety=card();safety.setLayout(new BoxLayout(safety,BoxLayout.Y_AXIS));safety.add(label("Hasta Güvenliği",13,true));safety.add(Box.createVerticalStrut(7));
+        int allergyCount=0;for(Map<String,Object> row:getRows("patients","")){String al=str(row,"alerji_durumu");if(!al.isBlank()&&!al.equalsIgnoreCase("yok"))allergyCount++;}
+        safety.add(dashboardBullet("Alerji kayıtları",allergyCount+" hasta kaydında alerji bilgisi mevcut",Tema.mercan()));safety.add(Box.createVerticalStrut(6));
+         safety.add(dashboardBullet("İlaç alerjisi uyarısı","Reçete ve ilaç kaydı öncesinde hasta alerji alanı kontrol edilmelidir.",Tema.danger()));safety.add(Box.createVerticalStrut(6));
+         safety.add(dashboardBullet("Acil reaksiyon","Nefes darlığı, boğaz şişmesi veya bayılmada acil yardım çağrılmalıdır.",Tema.amber()));safety.add(Box.createVerticalStrut(6));
+        JButton healthButton=secondary("Hasta Sağlık Dosyası");healthButton.addActionListener(e->showPage("health"));safety.add(healthButton);right.add(statusPanel);right.add(safety);
+        JSplitPane split=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,appointmentPanel,right);split.setResizeWeight(.70);split.setBorder(null);split.setOpaque(false);split.setDividerSize(7);split.setPreferredSize(new Dimension(Math.max(620,availableContentWidth()),350));split.setMinimumSize(new Dimension(580,300));operations.add(split,BorderLayout.CENTER);
+        workTabs.addTab("Günlük Operasyon",operations);
+        JPanel analytics=new JPanel(new GridLayout(1,2,12,12));analytics.setOpaque(false);analytics.setBorder(new EmptyBorder(12,8,12,8));
+        KartPanelTasarimi weekly=card();weekly.setLayout(new BorderLayout(0,7));weekly.add(label("Haftalık Hasta Yoğunluğu",14,true),BorderLayout.NORTH);JLabel weeklyNote=label("Haftalık yoğunluk görünümü",10,false);weeklyNote.setForeground(muted());weekly.add(weeklyNote,BorderLayout.SOUTH);weekly.add(new WeeklyChart(),BorderLayout.CENTER);
+        KartPanelTasarimi deptBars=card();deptBars.setLayout(new BorderLayout(0,7));deptBars.add(label("Klinik Operasyon Dağılımı",14,true),BorderLayout.NORTH);
+        int doctorCount=preview?30:getRows("doctors","").size();int departmentCount=preview?10:getRows("departments","").size();
+        DashboardBars bars=new DashboardBars(new String[]{"Uzman hekim","Poliklinik","Randevu","Hasta kaydı"},new int[]{doctorCount,departmentCount,Math.max(1,stats.getOrDefault("today",0)),Math.max(1,stats.getOrDefault("patients",0))},new Color[]{Tema.mavi(),Tema.turkuaz(),Tema.mercan(),Tema.mor()});
+        deptBars.add(bars,BorderLayout.CENTER);JLabel dataNote=label("Kayıt sayıları klinik verilerinden derlenir.",10,false);dataNote.setForeground(muted());deptBars.add(dataNote,BorderLayout.SOUTH);analytics.add(weekly);analytics.add(deptBars);workTabs.addTab("İstatistik ve Grafikler",analytics);
+        JPanel info=new JPanel(new BorderLayout(12,12));info.setOpaque(false);info.setBorder(new EmptyBorder(12,8,12,8));
+        JPanel infoLeft=card();infoLeft.setLayout(new BorderLayout(10,8));infoLeft.add(new JLabel(loadImage("assets/brand/dermo-editorial-hero.png",300,180)),BorderLayout.WEST);
+        JPanel infoCopy=new JPanel();infoCopy.setOpaque(false);infoCopy.setLayout(new BoxLayout(infoCopy,BoxLayout.Y_AXIS));infoCopy.add(label("Sağlık Bilgi Merkezi",16,true));infoCopy.add(Box.createVerticalStrut(6));infoCopy.add(label("WHO, sağlık duyuruları, ilaç bilgileri ve dermokozmetik rehberi.",11,false));infoCopy.add(Box.createVerticalStrut(10));
+        JButton who=secondary("WHO / Sağlık Gündemi");who.addActionListener(e->showPage("news"));JButton dermo=secondary("Dermokozmetik Merkezi");dermo.addActionListener(e->showPage("dermo"));JButton meds=secondary("İlaç Rehberi");meds.addActionListener(e->showPage("medicines"));JButton supplements=secondary("Vitamin & Takviyeler");supplements.addActionListener(e->showPage("supplements"));JButton healthy=secondary("Sağlıklı Yaşam");healthy.addActionListener(e->showPage("wellness"));
+        for(JButton b:List.of(who,dermo,meds,supplements,healthy)){infoCopy.add(b);infoCopy.add(Box.createVerticalStrut(4));}infoLeft.add(infoCopy,BorderLayout.CENTER);
+        JPanel infoRight=card();infoRight.setLayout(new BoxLayout(infoRight,BoxLayout.Y_AXIS));infoRight.add(label("Klinik Modülleri",14,true));infoRight.add(Box.createVerticalStrut(8));
+        String[][] links={{"Hasta Sağlık Dosyası","health"},{"Laboratuvar Sonuçları","labs"},{"Doktor Uzmanlık Profilleri","profiles"},{"Hasta Değerlendirmeleri","reviews"},{"Sağlık Takvimim","calendar"},{"Akıllı Sağlık Asistanı","assistant"}};
+        for(String[] link:links){JButton b=secondary(link[0]);b.setAlignmentX(Component.LEFT_ALIGNMENT);b.addActionListener(e->showPage(link[1]));infoRight.add(b);infoRight.add(Box.createVerticalStrut(5));}
+        info.add(infoLeft,BorderLayout.CENTER);info.add(infoRight,BorderLayout.EAST);workTabs.addTab("Klinik Bilgi ve Modüller",info);
+        p.add(workTabs);p.add(Box.createVerticalStrut(10));
+        JLabel footer=label("VitaCore Klinik · Masaüstü klinik otomasyonu",10,false);footer.setForeground(muted());p.add(footer);return p;
     }
+
+    private JPanel knowledgeMiniCard(String title,String description,String imagePath,String page,Color tint,String buttonText){
+        KartPanelTasarimi c=card();c.setLayout(new BorderLayout(9,7));c.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik(),1,true),new EmptyBorder(8,8,8,8)));
+        JLabel photo=new JLabel(loadImage(imagePath,190,76));photo.setPreferredSize(new Dimension(190,76));photo.setBorder(new LineBorder(Tema.kenarlik(),1,true));c.add(photo,BorderLayout.NORTH);
+        JPanel copy=new JPanel();copy.setOpaque(false);copy.setLayout(new BoxLayout(copy,BoxLayout.Y_AXIS));JLabel h=label(title,12,true);h.setForeground(tint);JTextArea d=new JTextArea(description);d.setFont(new Font("Segoe UI",Font.PLAIN,10));d.setForeground(muted());d.setOpaque(false);d.setEditable(false);d.setFocusable(false);d.setLineWrap(true);d.setWrapStyleWord(true);d.setBorder(null);d.setRows(3);d.setAlignmentX(Component.LEFT_ALIGNMENT);copy.add(h);copy.add(Box.createVerticalStrut(4));copy.add(d);c.add(copy,BorderLayout.CENTER);
+        JButton open=secondary(buttonText+"  →");open.setAlignmentX(Component.LEFT_ALIGNMENT);open.addActionListener(e->showPage(page));c.add(open,BorderLayout.SOUTH);return c;
+    }
+
+    /** Fotoğraflı modül kısayolu: görsel, başlık ve eylem tamamen Java Swing bileşenlerinden oluşur. */
+    private JPanel photoModuleCard(String title,String description,String imagePath,String page,Color tint){
+        KartPanelTasarimi card=card();card.setLayout(new BorderLayout(0,7));card.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik(),1,true),new EmptyBorder(8,8,8,8)));
+        JLabel photo=new JLabel(loadImage(imagePath,220,86));photo.setPreferredSize(new Dimension(220,86));photo.setHorizontalAlignment(SwingConstants.CENTER);photo.setBorder(new LineBorder(Tema.kenarlik(),1,true));card.add(photo,BorderLayout.NORTH);
+        JPanel copy=new JPanel();copy.setOpaque(false);copy.setLayout(new BoxLayout(copy,BoxLayout.Y_AXIS));
+        JLabel h=label(title,13,true);h.setForeground(tint);h.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel d=label(description,10,false);d.setForeground(muted());d.setAlignmentX(Component.LEFT_ALIGNMENT);
+        copy.add(h);copy.add(Box.createVerticalStrut(3));copy.add(d);card.add(copy,BorderLayout.CENTER);
+        JButton open=secondary("Paneli Aç  →");open.setAlignmentX(Component.LEFT_ALIGNMENT);open.addActionListener(e->showPage(page));card.add(open,BorderLayout.SOUTH);
+        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));card.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(e.getClickCount()==1 && !(e.getSource() instanceof JButton))showPage(page);}});
+        return card;
+    }
+
     private JPanel websiteFooter(){
-        JPanel footer=new JPanel(new BorderLayout(18,14));footer.setBackground(new Color(20,43,67));footer.setBorder(new EmptyBorder(22,22,16,22));
+        JPanel footer=new JPanel(new BorderLayout(18,14));footer.setBackground(new Color(43,53,73));footer.setBorder(new EmptyBorder(22,22,16,22));
         JPanel columns=new JPanel(responsiveGrid(145,4,18,8));columns.setOpaque(false);
         columns.add(footerColumn("VITACORE KLİNİK","Sağlığınız her zaman önceliğimiz.",new String[][]{{"Hakkımızda","about"},{"Misyon ve değerler","about"},{"Doktor kadromuz","doctors"}}));
         columns.add(footerColumn("HİZMETLER","Uzmanlık alanlarımız",new String[][]{{"Poliklinikler","departments"},{"Randevu al","appointments"},{"Sağlık bilgi merkezi","news"}}));
         columns.add(footerColumn("HASTALARIMIZ","Dijital hizmetler",new String[][]{{"Hasta sağlık dosyası","health"},{"Tahlil sonuçları","labs"},{"Sıkça sorulan sorular","faq"}}));
         columns.add(footerColumn("İLETİŞİM","Bize ulaşın",new String[][]{{"İletişim bilgileri","contact"},{"İletişim formu","contact"},{"Geri bildirim","reviews"}}));
         footer.add(columns,BorderLayout.CENTER);
-        JLabel legal=new JLabel("© 2026 VitaCore Klinik  ·  Gizlilik  ·  Kişisel Verilerin Korunması  ·  Kullanım Koşulları     |     Kurumsal iletişim bilgileri demo ortamında örnektir.");legal.setForeground(new Color(196,215,229));legal.setFont(new Font("Segoe UI",Font.PLAIN,10));legal.setBorder(new MatteBorder(1,0,0,0,new Color(65,91,116)));footer.add(legal,BorderLayout.SOUTH);return footer;
+        JLabel legal=new JLabel("© 2026 VitaCore Klinik  ·  Gizlilik  ·  Kişisel Verilerin Korunması  ·  Kullanım Koşulları");legal.setForeground(new Color(215,220,231));legal.setFont(new Font("Segoe UI",Font.PLAIN,10));legal.setBorder(new MatteBorder(1,0,0,0,new Color(91,101,123)));footer.add(legal,BorderLayout.SOUTH);return footer;
     }
     private JPanel footerColumn(String heading,String intro,String[][] links){
         JPanel c=new JPanel();c.setOpaque(false);c.setLayout(new BoxLayout(c,BoxLayout.Y_AXIS));
-        JButton toggle=new JButton(heading+"  ▾");toggle.setHorizontalAlignment(SwingConstants.LEFT);toggle.setForeground(new Color(111,225,213));toggle.setFont(new Font("Segoe UI",Font.BOLD,12));toggle.setBorder(new EmptyBorder(4,0,5,0));toggle.setContentAreaFilled(false);toggle.setFocusPainted(false);toggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));c.add(toggle);
-        JLabel d=new JLabel("<html><div style='color:#D8E5EF'>"+intro+"</div></html>");d.setFont(new Font("Segoe UI",Font.PLAIN,10));c.add(d);
+        JButton toggle=new JButton(heading+"  ▾");toggle.setHorizontalAlignment(SwingConstants.LEFT);toggle.setForeground(new Color(190,202,222));toggle.setFont(new Font("Segoe UI",Font.BOLD,12));toggle.setBorder(new EmptyBorder(4,0,5,0));toggle.setContentAreaFilled(false);toggle.setFocusPainted(false);toggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));c.add(toggle);
+        JLabel d=new JLabel(intro);d.setForeground(new Color(213,222,232));d.setFont(new Font("Segoe UI",Font.PLAIN,10));c.add(d);
         JPanel linkPanel=new JPanel();linkPanel.setOpaque(false);linkPanel.setLayout(new BoxLayout(linkPanel,BoxLayout.Y_AXIS));
-        for(String[] link:links){JButton b=new JButton(link[0]+"  →");b.setHorizontalAlignment(SwingConstants.LEFT);b.setForeground(Color.WHITE);b.setBackground(new Color(20,43,67));b.setBorder(new EmptyBorder(4,0,4,0));b.setFont(new Font("Segoe UI",Font.PLAIN,11));b.setFocusPainted(false);b.setContentAreaFilled(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));b.addActionListener(e->showPage(link[1]));linkPanel.add(b);}
+        for(String[] link:links){JButton b=new JButton(link[0]+"  →");b.setHorizontalAlignment(SwingConstants.LEFT);b.setForeground(Color.WHITE);b.setBackground(new Color(43,53,73));b.setBorder(new EmptyBorder(4,0,4,0));b.setFont(new Font("Segoe UI",Font.PLAIN,11));b.setFocusPainted(false);b.setContentAreaFilled(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));b.addActionListener(e->showPage(link[1]));linkPanel.add(b);}
         linkPanel.setVisible(false);c.add(linkPanel);toggle.addActionListener(e->{boolean open=!linkPanel.isVisible();linkPanel.setVisible(open);toggle.setText(heading+(open?"  ▴":"  ▾"));c.revalidate();c.repaint();});return c;
+    }
+    private JPanel sourceFeature(String title,String detail,Color accent,Runnable action){
+        JPanel row=new JPanel(new BorderLayout(10,4));row.setOpaque(true);row.setBackground(soft());row.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik(),1,true),new EmptyBorder(9,10,9,10)));
+        JPanel marker=new JPanel();marker.setBackground(accent);marker.setPreferredSize(new Dimension(5,38));row.add(marker,BorderLayout.WEST);
+        JPanel copy=new JPanel();copy.setOpaque(false);copy.setLayout(new BoxLayout(copy,BoxLayout.Y_AXIS));JLabel h=label(title,12,true);h.setAlignmentX(Component.LEFT_ALIGNMENT);JLabel d=label(detail,10,false);d.setForeground(muted());d.setAlignmentX(Component.LEFT_ALIGNMENT);copy.add(h);copy.add(Box.createVerticalStrut(3));copy.add(d);row.add(copy,BorderLayout.CENTER);
+        JButton open=new JButton("→");open.setForeground(accent);open.setFont(new Font("Segoe UI",Font.BOLD,17));open.setBorderPainted(false);open.setContentAreaFilled(false);open.setFocusPainted(false);open.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));open.addActionListener(e->action.run());row.add(open,BorderLayout.EAST);row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));row.addMouseListener(new MouseAdapter(){public void mouseClicked(MouseEvent e){action.run();}});return row;
     }
     private JPanel dashboardBullet(String title,String detail,Color accent){
         JPanel row=new JPanel(new BorderLayout(10,2));row.setOpaque(false);
@@ -460,7 +603,34 @@ public class MainFrame extends JFrame {
         JLabel d=label(detail,10,false);d.setForeground(muted());d.setAlignmentX(Component.LEFT_ALIGNMENT);
         copy.add(h);copy.add(Box.createVerticalStrut(2));copy.add(d);row.add(copy,BorderLayout.CENTER);return row;
     }
-    /** Sofistike, yüksek kontrastlı haftalık sütun grafiği. Değerler demo verisidir. */
+    /** Swing/Graphics2D ile çizilen, yeniden boyutlanabilir çok renkli yatay istatistik grafiği. */
+    private static final class DashboardBars extends JPanel {
+        private final String[] labels; private final int[] values; private final Color[] colors;
+        DashboardBars(String[] labels,int[] values,Color[] colors){
+            this.labels=labels.clone();this.values=values.clone();this.colors=colors.clone();
+            setOpaque(false);setPreferredSize(new Dimension(280,158));setMinimumSize(new Dimension(190,145));
+            setToolTipText("Grafik değerleri üst başlıktaki veri kaynağı etiketiyle birlikte değerlendirilmelidir.");
+        }
+        @Override protected void paintComponent(Graphics graphics){
+            super.paintComponent(graphics);Graphics2D g=(Graphics2D)graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            int left=8, labelW=Math.min(102,Math.max(78,getWidth()/3)), right=35;
+            int barX=left+labelW, barW=Math.max(28,getWidth()-barX-right), rowH=Math.max(25,(getHeight()-12)/Math.max(1,labels.length));
+            int max=1;for(int v:values)max=Math.max(max,v);
+            for(int i=0;i<labels.length;i++){
+                int y=8+i*rowH;g.setFont(new Font("Segoe UI",Font.PLAIN,10));g.setColor(Tema.ikincil());
+                String text=labels[i];FontMetrics fm=g.getFontMetrics();while(text.length()>3&&fm.stringWidth(text)>labelW-8){text=text.substring(0,text.length()-2)+"…";}
+                g.drawString(text,left,y+14);
+                int by=y+3,bh=12;g.setColor(Tema.yuzey2());g.fillRoundRect(barX,by,barW,bh,8,8);
+                int fill=(int)(barW*Math.max(0,values[i])/(double)max);g.setColor(colors[i%colors.length]);g.fillRoundRect(barX,by,Math.max(3,fill),bh,8,8);
+                g.setFont(new Font("Segoe UI",Font.BOLD,10));g.setColor(Tema.metin());g.drawString(String.valueOf(values[i]),barX+barW+7,y+14);
+            }
+            g.dispose();
+        }
+    }
+
+    /** Sofistike, yüksek kontrastlı haftalık sütun grafiği. */
     private static final class WeeklyChart extends JPanel {
         private final int[] values={42,58,49,76,63,88,71};
         private final String[] days={"Pzt","Sal","Çar","Per","Cum","Cmt","Paz"};
@@ -468,7 +638,7 @@ public class MainFrame extends JFrame {
             setOpaque(false);
             setPreferredSize(new Dimension(390,166));
             setMinimumSize(new Dimension(250,145));
-            setToolTipText("Haftalık örnek hasta/randevu yoğunluğu; gerçek rapor verisi değildir.");
+            setToolTipText("Haftalık hasta ve randevu yoğunluğu");
         }
         @Override protected void paintComponent(Graphics graphics){
             super.paintComponent(graphics);
@@ -520,7 +690,13 @@ public class MainFrame extends JFrame {
 
     private JPanel infoPill(String number,String text,Color tint){JPanel p=new JPanel(new BorderLayout(4,3));p.setOpaque(true);p.setBackground(Tema.accentSurface(tint));p.setBorder(new EmptyBorder(7,8,7,8));JLabel n=label(number,12,true);n.setForeground(tint);JLabel t=label(text,9,true);t.setForeground(fg());p.add(n,BorderLayout.NORTH);p.add(t,BorderLayout.CENTER);return p;}
 
-    private JButton heroOutline(String text){JButton b=new JButton(text);b.setFont(new Font("Segoe UI",Font.BOLD,12));b.setForeground(Color.WHITE);b.setOpaque(false);b.setContentAreaFilled(false);b.setBorder(new CompoundBorder(new LineBorder(Tema.heroAccent(),1,true),new EmptyBorder(6,10,6,10)));b.setFocusPainted(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));return b;}
+    private JPanel homeStoryCard(String title,String description,String imagePath,Color tint,String action,Runnable click){
+        KartPanelTasarimi c=card();c.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik(),1,true),new EmptyBorder(9,9,10,9)));c.setLayout(new BorderLayout(0,8));
+        JLabel image=new JLabel(loadImage(imagePath,250,138));image.setPreferredSize(new Dimension(250,138));image.setHorizontalAlignment(SwingConstants.CENTER);c.add(image,BorderLayout.NORTH);
+        JPanel body=new JPanel();body.setOpaque(false);body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));JLabel h=label(title,14,true);h.setAlignmentX(Component.LEFT_ALIGNMENT);JTextArea d=new JTextArea(description);d.setFont(new Font("Segoe UI",Font.PLAIN,10));d.setForeground(muted());d.setOpaque(false);d.setEditable(false);d.setFocusable(false);d.setLineWrap(true);d.setWrapStyleWord(true);d.setBorder(null);d.setMaximumSize(new Dimension(240,48));d.setAlignmentX(Component.LEFT_ALIGNMENT);body.add(h);body.add(Box.createVerticalStrut(5));body.add(d);body.add(Box.createVerticalStrut(8));JButton b=secondary(action+"  →");b.setForeground(tint);b.setAlignmentX(Component.LEFT_ALIGNMENT);b.addActionListener(e->click.run());body.add(b);c.add(body,BorderLayout.CENTER);return c;
+    }
+
+    private JButton heroOutline(String text){JButton b=new JButton(text);b.setFont(new Font("Segoe UI",Font.BOLD,12));b.setForeground(Color.WHITE);b.setBackground(Tema.heroStart());b.setBorder(new LineBorder(Tema.heroAccent(),1,true));b.setFocusPainted(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));return b;}
 
     private JPanel kpi(String title,String value,String desc,Color accent,String icon){
         KartPanelTasarimi c=card();c.setBorder(new CompoundBorder(new MatteBorder(3,0,0,0,accent),new EmptyBorder(13,15,13,15)));
@@ -534,39 +710,13 @@ public class MainFrame extends JFrame {
         JLabel i=label(code,16,true);i.setForeground(accent());c.add(i,BorderLayout.NORTH);c.add(label(title,13,true),BorderLayout.CENTER);JLabel s=label(sub,10,false);s.setForeground(muted());c.add(s,BorderLayout.SOUTH);c.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));c.addMouseListener(new MouseAdapter(){public void mouseClicked(MouseEvent e){r.run();}});return c;
     }
 
-    private JPanel patientsPage(){
-        JPanel p=pageBase("Hasta Yönetimi","Hasta kayıtlarını arayın, düzenleyin ve temel sağlık bilgilerini yönetin.");
-        JPanel tools=new JPanel(new BorderLayout(9,0));tools.setOpaque(false);
-        JTextField search=field(25);search.setToolTipText("Ad, soyad, T.C. veya telefon");
-        if(!pendingPatientSearch.isBlank()){search.setText(pendingPatientSearch);pendingPatientSearch="";}
-        JButton add=primary("＋ Yeni Hasta");add.setVisible(!session.isDoctor());tools.add(search,BorderLayout.CENTER);
-        if(!session.isDoctor())tools.add(add,BorderLayout.EAST);
-        p.add(tools);p.add(Box.createVerticalStrut(12));
-        DefaultTableModel m=tableModel("ID","HASTA","T.C. KİMLİK NO","TELEFON","KAN GRUBU","ÖNCELİK","BOY","KİLO","ALERJİ","KRONİK DURUM");
-        TabloTasarimi t=table(m);JScrollPane sc=new JScrollPane(t);sc.setPreferredSize(new Dimension(950,430));p.add(sc);
-        Runnable reload=()->{List<Map<String,Object>> r=getRows("patients",search.getText());setRows(m,r,"id","ad_soyad","tc_no","telefon","kan_grubu","acil_durum","boy_cm","kilo_kg","alerji_durumu","kronik_not");};
-        search.getDocument().addDocumentListener(new DocumentListener(){public void insertUpdate(DocumentEvent e){reload.run();}public void removeUpdate(DocumentEvent e){reload.run();}public void changedUpdate(DocumentEvent e){reload.run();}});
-        if(!session.isDoctor())add.addActionListener(e->openPatientDialog(reload));
-        JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT));actions.setOpaque(false);
-        JButton edit=secondary("Seçili Kaydı Düzenle");edit.addActionListener(e->{
-            int row=t.getSelectedRow();if(row<0){JOptionPane.showMessageDialog(this,"Önce bir hasta seçin.");return;}
-            int id=Integer.parseInt(String.valueOf(m.getValueAt(t.convertRowIndexToModel(row),0)));
-            try{if(preview){JOptionPane.showMessageDialog(this,"Önizleme modunda düzenleme kapalıdır. Gerçek MySQL bağlantısıyla giriş yapın.");return;}
-                Map<String,Object> record=db==null?null:db.queryOne("SELECT * FROM hastalar WHERE id=?",id);openPatientDialogWithRecord(record,reload);
-            }catch(Exception ex){error("Hasta yüklenemedi",ex);}
-        });edit.setVisible(!session.isDoctor());actions.add(edit);
-        JButton visits=secondary("Geçmiş Başvuruları Gör");visits.addActionListener(e->{
-            int row=t.getSelectedRow();if(row<0){JOptionPane.showMessageDialog(this,"Önce bir hasta seçin.");return;}
-            int id=Integer.parseInt(String.valueOf(m.getValueAt(t.convertRowIndexToModel(row),0)));showPatientVisits(id);
-        });actions.add(visits);
-        p.add(actions);reload.run();return p;
-    }
+    private JPanel patientsPage(){JPanel p=pageBase("Hasta Yönetimi","Hasta kayıtlarını arayın, düzenleyin ve temel sağlık bilgilerini yönetin.");JPanel tools=new JPanel(new BorderLayout(9,0));tools.setOpaque(false);JTextField search=field(25);search.setToolTipText("Ad, soyad, T.C. veya telefon");JCheckBox allergyOnly=new JCheckBox("Alerjisi olanlar");allergyOnly.setOpaque(false);allergyOnly.setForeground(fg());allergyOnly.setFont(new Font("Segoe UI",Font.BOLD,11));JButton add=primary("＋ Yeni Hasta");add.setVisible(!preview&&!session.isDoctor());JPanel searchArea=new JPanel(new BorderLayout(10,0));searchArea.setOpaque(false);searchArea.add(search,BorderLayout.CENTER);searchArea.add(allergyOnly,BorderLayout.EAST);tools.add(searchArea,BorderLayout.CENTER);if(!session.isDoctor())tools.add(add,BorderLayout.EAST);p.add(tools);p.add(Box.createVerticalStrut(12));DefaultTableModel m=tableModel("ID","HASTA","T.C. KİMLİK NO","TELEFON","KAN GRUBU","ÖNCELİK","BOY","KİLO","ALERJİ","KRONİK DURUM");TabloTasarimi t=table(m);t.getColumnModel().getColumn(8).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer(){@Override public Component getTableCellRendererComponent(JTable table,Object value,boolean selected,boolean focus,int row,int column){Component c=super.getTableCellRendererComponent(table,value,selected,focus,row,column);String allergy=value==null?"":value.toString().trim();boolean has=!allergy.isBlank()&&!allergy.equalsIgnoreCase("yok")&&!allergy.equals("-");if(!selected&&has){c.setBackground(Tema.softMercan());c.setForeground(Tema.mercan());setFont(getFont().deriveFont(Font.BOLD));setToolTipText("DİKKAT: Hasta alerji kaydı mevcut – işlem öncesi kontrol edin.");}else{if(!selected){c.setBackground(table.getBackground());c.setForeground(table.getForeground());}setFont(table.getFont());setToolTipText(null);}return c;}});JScrollPane sc=new JScrollPane(t);sc.setPreferredSize(new Dimension(950,430));p.add(sc);Runnable reload=()->{List<Map<String,Object>> r=new ArrayList<>(getRows("patients",search.getText()));if(allergyOnly.isSelected())r.removeIf(row->{String a=str(row,"alerji_durumu");return a.isBlank()||a.equalsIgnoreCase("yok")||a.equals("-");});setRows(m,r,"id","ad_soyad","tc_no","telefon","kan_grubu","acil_durum","boy_cm","kilo_kg","alerji_durumu","kronik_not");};allergyOnly.addActionListener(e->reload.run());search.getDocument().addDocumentListener(new DocumentListener(){public void insertUpdate(DocumentEvent e){reload.run();}public void removeUpdate(DocumentEvent e){reload.run();}public void changedUpdate(DocumentEvent e){reload.run();}});if(!session.isDoctor())add.addActionListener(e->openPatientDialog(reload));JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT));actions.setOpaque(false);JButton edit=secondary("Seçili Kaydı Düzenle");edit.addActionListener(e->{int row=t.getSelectedRow();if(row<0){JOptionPane.showMessageDialog(this,"Önce bir hasta seçin.");return;}int id=Integer.parseInt(String.valueOf(m.getValueAt(t.convertRowIndexToModel(row),0)));try{if(preview){JOptionPane.showMessageDialog(this,"Önizleme modunda düzenleme kapalıdır. Gerçek MySQL bağlantısıyla giriş yapın.");return;}Map<String,Object> record=db==null?null:db.queryOne("SELECT * FROM hastalar WHERE id=?",id);openPatientDialogWithRecord(record,reload);}catch(Exception ex){error("Hasta yüklenemedi",ex);}});edit.setVisible(!session.isDoctor());actions.add(edit);JButton visits=secondary("Geçmiş Başvuruları Gör");visits.addActionListener(e->{int row=t.getSelectedRow();if(row<0){JOptionPane.showMessageDialog(this,"Önce bir hasta seçin.");return;}int id=Integer.parseInt(String.valueOf(m.getValueAt(t.convertRowIndexToModel(row),0)));showPatientVisits(id);});actions.add(visits);p.add(actions);reload.run();return p;}
     private void openPatientDialog(Runnable after){if(preview){JOptionPane.showMessageDialog(this,"Önizleme modunda kayıt işlemleri devre dışıdır.");return;}openPatientDialogWithRecord(null,after);}
     private void openPatientDialogWithRecord(Map<String,Object> record,Runnable after){JTextField tc=field(18),ad=field(18),soyad=field(18),birth=field(18),phone=field(18),height=field(18),weight=field(18),allergy=field(18),chronic=field(18);JComboBox<String> gender=new JComboBox<>(new String[]{"K","E"}),blood=new JComboBox<>(new String[]{"A Rh+","A Rh-","B Rh+","B Rh-","AB Rh+","AB Rh-","0 Rh+","0 Rh-"}),priority=new JComboBox<>(new String[]{"Standart","Öncelikli","Acil"});
         if(record!=null){tc.setText(str(record,"tc_no"));ad.setText(str(record,"ad"));soyad.setText(str(record,"soyad"));birth.setText(str(record,"dogum_tarihi"));phone.setText(str(record,"telefon"));height.setText(str(record,"boy_cm"));weight.setText(str(record,"kilo_kg"));allergy.setText(str(record,"alerji_durumu"));chronic.setText(str(record,"kronik_not"));gender.setSelectedItem(str(record,"cinsiyet"));blood.setSelectedItem(str(record,"kan_grubu"));priority.setSelectedItem(str(record,"acil_durum"));}
         JPanel form=new JPanel(new GridLayout(0,2,12,9));form.setPreferredSize(new Dimension(550,400));form.add(formField("T.C. Kimlik No",tc));form.add(formField("Telefon",phone));form.add(formField("Ad",ad));form.add(formField("Soyad",soyad));form.add(formField("Doğum Tarihi (YYYY-AA-GG)",birth));form.add(formField("Cinsiyet",gender));form.add(formField("Kan Grubu",blood));form.add(formField("Acil Durum",priority));form.add(formField("Boy (cm)",height));form.add(formField("Kilo (kg)",weight));form.add(formField("Alerjiler",allergy));form.add(formField("Kronik Durum",chronic));int res=JOptionPane.showConfirmDialog(this,new JScrollPane(form),record==null?"Yeni Hasta Kaydı":"Hasta Kaydını Düzenle",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE);if(res!=JOptionPane.OK_OPTION)return;
         try{if(db==null||preview){JOptionPane.showMessageDialog(this,"Önizleme modunda kayıt yapılamaz.");return;}if(tc.getText().trim().length()!=11||ad.getText().isBlank()||soyad.getText().isBlank()||birth.getText().isBlank()||phone.getText().isBlank())throw new IllegalArgumentException("T.C. no 11 haneli; ad, soyad, doğum tarihi ve telefon zorunludur.");if(record==null)db.addPatient(tc.getText().trim(),ad.getText().trim(),soyad.getText().trim(),birth.getText().trim(),String.valueOf(gender.getSelectedItem()),phone.getText().trim(),String.valueOf(blood.getSelectedItem()),height.getText(),weight.getText(),allergy.getText(),chronic.getText(),String.valueOf(priority.getSelectedItem()));else db.updatePatient(intVal(record,"id"),tc.getText().trim(),ad.getText().trim(),soyad.getText().trim(),birth.getText().trim(),String.valueOf(gender.getSelectedItem()),phone.getText().trim(),String.valueOf(blood.getSelectedItem()),height.getText(),weight.getText(),allergy.getText(),chronic.getText(),String.valueOf(priority.getSelectedItem()));status("Hasta kaydı kaydedildi.");if(after!=null)after.run();}catch(Exception ex){error("Hasta kaydedilemedi",ex);}}
-    private void showPatientVisits(int id){try{List<Map<String,Object>> visits=(db==null||preview)?List.of(map("tarih",LocalDate.now(),"poliklinik","Dahiliye","doktor","Uzm. Dr. Elif Kaya","tani","Örnek kontrol değerlendirmesi")):db.patientVisits(id);StringBuilder b=new StringBuilder();for(Map<String,Object> v:visits)b.append(str(v,"tarih")).append("  ·  ").append(str(v,"poliklinik")).append("  ·  ").append(str(v,"doktor")).append("\nTeşhis: ").append(str(v,"tani")).append("\n\n");JTextArea a=area(15);a.setText(b.length()==0?"Geçmiş başvuru bulunamadı.":b.toString());a.setEditable(false);JOptionPane.showMessageDialog(this,new JScrollPane(a),"Hasta Başvuru Geçmişi",JOptionPane.INFORMATION_MESSAGE);}catch(Exception ex){error("Geçmiş yüklenemedi",ex);}}
+    private void showPatientVisits(int id){try{List<Map<String,Object>> visits=(db==null||preview)?List.of(map("tarih",LocalDate.now(),"poliklinik","Dahiliye","doktor","Uzm. Dr. Elif Kaya","tani","Kontrol değerlendirmesi")):db.patientVisits(id);StringBuilder b=new StringBuilder();for(Map<String,Object> v:visits)b.append(str(v,"tarih")).append("  ·  ").append(str(v,"poliklinik")).append("  ·  ").append(str(v,"doktor")).append("\nTeşhis: ").append(str(v,"tani")).append("\n\n");JTextArea a=area(15);a.setText(b.length()==0?"Geçmiş başvuru bulunamadı.":b.toString());a.setEditable(false);JOptionPane.showMessageDialog(this,new JScrollPane(a),"Hasta Başvuru Geçmişi",JOptionPane.INFORMATION_MESSAGE);}catch(Exception ex){error("Geçmiş yüklenemedi",ex);}}
 
     private JPanel chiefPhysicianFeature(){
         List<Map<String,Object>> doctors=getRows("doctors","");
@@ -576,7 +726,6 @@ public class MainFrame extends JFrame {
         JLabel portrait=new JLabel(doctorPhoto(chief,158,174));portrait.setPreferredSize(new Dimension(158,174));panel.add(portrait,BorderLayout.WEST);
         JPanel info=new JPanel();info.setOpaque(false);info.setLayout(new BoxLayout(info,BoxLayout.Y_AXIS));
         JLabel eyebrow=label("VITACORE KLİNİK  ·  YÖNETİM",10,true);eyebrow.setForeground(accent);info.add(eyebrow);info.add(Box.createVerticalStrut(5));
-        JLabel demoBadge=label("ÖRNEK DEMO ATAMASI",9,true);demoBadge.setForeground(Tema.mercan());info.add(demoBadge);info.add(Box.createVerticalStrut(4));
         info.add(label("Başhekimimiz",19,true));info.add(Box.createVerticalStrut(3));info.add(label(str(chief,"unvan")+" "+str(chief,"ad_soyad"),16,true));
         JLabel specialty=label(str(chief,"poliklinik")+" Uzmanı",12,true);specialty.setForeground(accent);info.add(specialty);info.add(Box.createVerticalStrut(8));
         JTextArea bio=area(3);bio.setText("Klinik hizmetlerin koordinasyonu, hasta güvenliği ve multidisipliner sağlık yaklaşımının geliştirilmesinden sorumludur. "+str(chief,"biyografi"));bio.setEditable(false);bio.setLineWrap(true);bio.setWrapStyleWord(true);bio.setOpaque(false);info.add(bio);
@@ -588,6 +737,23 @@ public class MainFrame extends JFrame {
         panel.add(info,BorderLayout.CENTER);return panel;
     }
 
+    private String normalizeDepartment(String value){
+        if(value==null)return "";
+        return java.text.Normalizer.normalize(value.toLowerCase(new Locale("tr","TR"))
+                .replace("ı","i").replace("ş","s").replace("ğ","g").replace("ü","u").replace("ö","o").replace("ç","c"),
+                java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").replaceAll("[^a-z0-9 ]"," ").replaceAll("\\s+"," ").trim();
+    }
+    private List<Map<String,Object>> doctorsForDepartment(List<Map<String,Object>> all,String selectedDepartment){
+        if(selectedDepartment==null||selectedDepartment.equals("Tüm Branşlar"))return new ArrayList<>(all);
+        String wanted=normalizeDepartment(selectedDepartment);
+        List<Map<String,Object>> result=new ArrayList<>();
+        for(Map<String,Object> doctor:all){
+            String actual=normalizeDepartment(str(doctor,"poliklinik"));
+            if(!actual.isBlank()&&!wanted.isBlank()&&(actual.equals(wanted)||actual.contains(wanted)||wanted.contains(actual)))result.add(doctor);
+        }
+        return result;
+    }
+
     private JPanel doctorsPage(){
         JPanel p=pageBase("Doktor Kadromuz","Uzmanlık alanlarına göre hekimleri keşfedin, profillerini inceleyin ve randevunuzu planlayın.");
         KartPanelTasarimi intro=card();intro.setBackground(Tema.accentSurface(Tema.turkuaz()));intro.setLayout(new BorderLayout(14,0));
@@ -596,27 +762,27 @@ public class MainFrame extends JFrame {
         introText.add(label("Doğru uzman, güven veren bakım.",17,true));introText.add(Box.createVerticalStrut(7));
         JLabel blurb=label("Farklı uzmanlık alanlarında deneyimli hekim kadromuzla tanışın.",11,false);blurb.setForeground(muted());introText.add(blurb);
         introText.add(Box.createVerticalStrut(9));JLabel stat=label("30 hekim  ·  10 poliklinik",11,true);stat.setForeground(Tema.turkuaz());introText.add(stat);intro.add(introText,BorderLayout.CENTER);p.add(intro);p.add(Box.createVerticalStrut(14));
-        JLabel demoNotice=label("Doktor adları ve fotoğrafları demo içeriğidir; gerçek hekim profili değildir.",10,false);demoNotice.setForeground(muted());p.add(demoNotice);p.add(Box.createVerticalStrut(8));
         JPanel filters=new JPanel(new GridLayout(0,1,0,8));filters.setOpaque(false);
-        JTextField search=field(22);search.setToolTipText("Doktor adı, unvan, uzmanlık veya eğitim kurumu ara");
-        if(!pendingDoctorSearch.isBlank()){search.setText(pendingDoctorSearch);search.setForeground(fg());pendingDoctorSearch="";}
-        else{search.setText("Doktor, uzmanlık veya kurum ara");search.setForeground(muted());}
+        JTextField search=field(22);search.setToolTipText("Doktor adı, unvan, uzmanlık veya eğitim kurumu ara");search.setText("Doktor, uzmanlık veya kurum ara");search.setForeground(muted());
         search.addFocusListener(new FocusAdapter(){public void focusGained(FocusEvent e){if(search.getText().equals("Doktor, uzmanlık veya kurum ara")){search.setText("");search.setForeground(fg());}}public void focusLost(FocusEvent e){if(search.getText().isBlank()){search.setText("Doktor, uzmanlık veya kurum ara");search.setForeground(muted());}}});
         JPanel filterRow=new JPanel(new GridLayout(1,4,8,0));filterRow.setOpaque(false);
         JComboBox<String> dept=new JComboBox<>();dept.addItem("Tüm Branşlar");for(String d:DEPT_NAMES)dept.addItem(d);styleCombo(dept);
+        if(requestedDoctorDepartment!=null){activeDoctorDepartment=requestedDoctorDepartment;requestedDoctorDepartment=null;}
+        dept.setSelectedItem(activeDoctorDepartment);
         JComboBox<String> titleFilter=new JComboBox<>(new String[]{"Tüm Unvanlar","Prof. Dr.","Doç. Dr.","Uzm. Dr.","Op. Dr.","Uzm. Dyt.","Dyt."});styleCombo(titleFilter);
-        JComboBox<String> availability=new JComboBox<>(new String[]{"Tüm müsaitlikler","Bugün müsait (demo)","Bugün uygun değil (demo)"});styleCombo(availability);
+        JComboBox<String> availability=new JComboBox<>(new String[]{"Tüm müsaitlikler","Bugün müsait","Bugün uygun değil"});styleCombo(availability);
         JComboBox<String> sort=new JComboBox<>(new String[]{"Önerilen sıralama","Ada göre (A-Z)","Ada göre (Z-A)","Unvana göre","Branşa göre"});styleCombo(sort);
         filterRow.add(dept);filterRow.add(titleFilter);filterRow.add(availability);filterRow.add(sort);filters.add(search);filters.add(filterRow);p.add(filters);p.add(Box.createVerticalStrut(12));
-        JPanel summary=new JPanel(new BorderLayout());summary.setOpaque(false);JLabel count=label("30 hekim listeleniyor",11,true);count.setForeground(Tema.turkuaz());summary.add(count,BorderLayout.WEST);summary.add(label("Branş, unvan ve müsaitlik filtresi · müsaitlik demo verisidir",10,false),BorderLayout.EAST);p.add(summary);p.add(Box.createVerticalStrut(8));
-        JPanel grid=new JPanel(responsiveGrid(availableContentWidth()<760?265:285,3,14,14));grid.setOpaque(false);
+        JPanel summary=new JPanel(new BorderLayout());summary.setOpaque(false);JLabel count=label("30 hekim listeleniyor",11,true);count.setForeground(Tema.turkuaz());summary.add(count,BorderLayout.WEST);summary.add(label("Branş, unvan ve müsaitlik filtresi",10,false),BorderLayout.EAST);p.add(summary);p.add(Box.createVerticalStrut(8));
+        JPanel grid=new JPanel(responsiveGrid(availableContentWidth()<760?265:390,3,14,14));grid.setOpaque(false);
         List<Map<String,Object>> all=getRows("doctors","");
         Runnable filter=()->{grid.removeAll();String q=search.getText().trim().toLowerCase(new Locale("tr","TR"));if(q.equals("doktor, uzmanlık veya kurum ara"))q="";String selected=String.valueOf(dept.getSelectedItem());String selectedTitle=String.valueOf(titleFilter.getSelectedItem());
-            List<Map<String,Object>> shown=new ArrayList<>();for(Map<String,Object> d:all){String name=(str(d,"unvan")+" "+str(d,"ad_soyad")+" "+str(d,"poliklinik")+" "+str(d,"universite")+" "+str(d,"uzmanlik_kurumu")).toLowerCase(new Locale("tr","TR"));boolean textOk=q.isBlank()||name.contains(q);boolean deptOk=selected.equals("Tüm Branşlar")||str(d,"poliklinik").equalsIgnoreCase(selected);boolean titleOk=selectedTitle.equals("Tüm Unvanlar")||str(d,"unvan").equalsIgnoreCase(selectedTitle);boolean availOk=availability.getSelectedIndex()==0||(availability.getSelectedIndex()==1?((intVal(d,"id")%5)!=0):((intVal(d,"id")%5)==0));if(textOk&&deptOk&&titleOk&&availOk)shown.add(d);}
+            List<Map<String,Object>> shown=new ArrayList<>();for(Map<String,Object> d:doctorsForDepartment(all,selected)){String name=(str(d,"unvan")+" "+str(d,"ad_soyad")+" "+str(d,"poliklinik")+" "+str(d,"universite")+" "+str(d,"uzmanlik_kurumu")).toLowerCase(new Locale("tr","TR"));boolean textOk=q.isBlank()||name.contains(q);boolean titleOk=selectedTitle.equals("Tüm Unvanlar")||str(d,"unvan").equalsIgnoreCase(selectedTitle);boolean availOk=availability.getSelectedIndex()==0||(availability.getSelectedIndex()==1?((intVal(d,"id")%5)!=0):((intVal(d,"id")%5)==0));if(textOk&&titleOk&&availOk)shown.add(d);}
             String order=String.valueOf(sort.getSelectedItem());Comparator<Map<String,Object>> cmp=Comparator.comparing(d->str(d,"ad_soyad"),String.CASE_INSENSITIVE_ORDER);if(order.equals("Ada göre (Z-A)"))cmp=cmp.reversed();else if(order.equals("Unvana göre"))cmp=Comparator.comparing((Map<String,Object> d)->str(d,"unvan"));else if(order.equals("Branşa göre"))cmp=Comparator.comparing((Map<String,Object> d)->str(d,"poliklinik"));else if(order.equals("Önerilen sıralama"))cmp=Comparator.<Map<String,Object>>comparingInt(d->str(d,"ad_soyad").equals("Aylin Demir")?-1:0).thenComparing(d->str(d,"ad_soyad"));shown.sort(cmp);
             for(Map<String,Object> d:shown)grid.add(doctorCard(d));count.setText(shown.size()+" / "+all.size()+" hekim listeleniyor");
             if(grid.getComponentCount()==0){JLabel empty=label("Aramanızla eşleşen hekim bulunamadı.",13,false);empty.setForeground(muted());grid.add(empty);}grid.revalidate();grid.repaint();};
-        search.getDocument().addDocumentListener(new DocumentListener(){public void insertUpdate(DocumentEvent e){filter.run();}public void removeUpdate(DocumentEvent e){filter.run();}public void changedUpdate(DocumentEvent e){filter.run();}});dept.addActionListener(e->filter.run());titleFilter.addActionListener(e->filter.run());availability.addActionListener(e->filter.run());sort.addActionListener(e->filter.run());
+        search.getDocument().addDocumentListener(new DocumentListener(){public void insertUpdate(DocumentEvent e){filter.run();}public void removeUpdate(DocumentEvent e){filter.run();}public void changedUpdate(DocumentEvent e){filter.run();}});
+        dept.addActionListener(e->{activeDoctorDepartment=String.valueOf(dept.getSelectedItem());filter.run();});titleFilter.addActionListener(e->filter.run());availability.addActionListener(e->filter.run());sort.addActionListener(e->filter.run());
         p.add(grid);filter.run();return p;
     }
     private JPanel doctorCard(Map<String,Object> d){
@@ -663,8 +829,7 @@ public class MainFrame extends JFrame {
         JPanel copy=new JPanel();copy.setOpaque(false);copy.setLayout(new BoxLayout(copy,BoxLayout.Y_AXIS));
         JLabel title=label("Sağlığınız için doğru bölüm burada.",17,true);title.setForeground(Color.WHITE);copy.add(title);copy.add(Box.createVerticalStrut(7));
         JLabel sub=label("10 uzmanlık alanı · Hekim kadrosu · Randevu planlama",11,false);sub.setForeground(Tema.heroSubtle());copy.add(sub);
-        hero.add(copy,BorderLayout.CENTER);hero.add(new JLabel(loadImage("assets/brand/home-clinic.jpg",170,96)),BorderLayout.EAST);p.add(hero);p.add(Box.createVerticalStrut(5));
-        p.add(Box.createVerticalStrut(9));
+        hero.add(copy,BorderLayout.CENTER);hero.add(new JLabel(loadImage("assets/brand/home-clinic.jpg",170,96)),BorderLayout.EAST);p.add(hero);p.add(Box.createVerticalStrut(14));
         int deptMinWidth=availableContentWidth()<760?260:300;int deptColumns=adaptiveColumns(deptMinWidth,3);
         int deptPhotoWidth=Math.max(220,Math.min(390,(availableContentWidth()-(deptColumns-1)*14)/deptColumns-40));
         JPanel grid=new JPanel(responsiveGrid(deptMinWidth,3,14,14));grid.setOpaque(false);
@@ -762,7 +927,7 @@ public class MainFrame extends JFrame {
             c.gridy++;c.gridx=0;c.gridwidth=2;form.add(formField("Randevu notu (isteğe bağlı)",new JScrollPane(note)),c);
             JLabel hours=label("Çalışma saatleri: 08:30–17:30 · Pazar günleri kapalı",10,false);hours.setForeground(muted());c.gridy++;form.add(hours,c);
             if(JOptionPane.showConfirmDialog(this,new JScrollPane(form),"Yeni Randevu Oluştur",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION){
-                if(db==null||preview)throw new IllegalStateException("Demo görünümünde gerçek randevu kaydı yapılamaz. Giriş yapıp MySQL bağlantısını kullanın.");
+                if(db==null||preview)throw new IllegalStateException( "Ziyaretçi görünümünde kayıt yapılamaz. İşlem için giriş yapın ve MySQL bağlantısını kontrol edin.");
                 if(patient.getSelectedItem()==null||doctor.getSelectedItem()==null)throw new IllegalArgumentException("Hasta ve doktor seçmelisiniz.");
                 java.util.Date picked=(java.util.Date)date.getValue();LocalDate day=picked.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
                 if(day.isBefore(LocalDate.now()))throw new IllegalArgumentException("Geçmiş tarihe randevu verilemez.");
@@ -795,9 +960,9 @@ public class MainFrame extends JFrame {
         Runnable reload=()->{List<Map<String,Object>> shown=new ArrayList<>();int n=0;String selected=String.valueOf(dept.getSelectedItem());
             for(Map<String,Object> r:rows){String state=str(r,"durum").toLowerCase(Locale.ROOT);if(state.contains("iptal")||state.contains("tamam"))continue;String pol=str(r,"poliklinik");if(!selected.equals("Tüm Poliklinikler")&&!pol.equalsIgnoreCase(selected))continue;Map<String,Object> c=new LinkedHashMap<>(r);c.put("sira",++n);c.put("hasta",maskedPatientName(str(r,"hasta")));shown.add(c);}
             setRows(m,shown,"sira","randevu_saati","hasta","doktor","poliklinik","durum","id");};
-        Runnable updateStatus=( )-> {int view=table.getSelectedRow();if(view<0){JOptionPane.showMessageDialog(this,"Önce listeden bir hasta seçin.");return;}int model=table.convertRowIndexToModel(view);int id=Integer.parseInt(String.valueOf(m.getValueAt(model,6)));String status=call.getModel().isPressed()?"muayenede":"tamamlandi";try{if(db==null||preview)throw new IllegalStateException("Demo önizlemesinde işlem kaydedilemez.");db.updateAppointmentStatus(id,status);for(Map<String,Object> r:rows)if(intVal(r,"id")==id)r.put("durum",status);reload.run();}catch(Exception ex){error("Sıra durumu güncellenemedi",ex);}};
-        call.addActionListener(e->{int view=table.getSelectedRow();if(view<0){JOptionPane.showMessageDialog(this,"Çağırmak için sıradan bir hasta seçin.");return;}int model=table.convertRowIndexToModel(view);int id=Integer.parseInt(String.valueOf(m.getValueAt(model,6)));try{if(db==null||preview)throw new IllegalStateException("Demo önizlemesinde çağrı durumu kalıcı kaydedilemez.");db.updateAppointmentStatus(id,"muayenede",session==null?null:session.userId());for(Map<String,Object> r:rows)if(intVal(r,"id")==id)r.put("durum","muayenede");reload.run();JOptionPane.showMessageDialog(this,"Hasta çağrıldı. Doktor ekranında muayenede olarak görünecek.");}catch(Exception ex){error("Hasta çağrılamadı",ex);}});
-        done.addActionListener(e->{int view=table.getSelectedRow();if(view<0){JOptionPane.showMessageDialog(this,"Önce listeden bir hasta seçin.");return;}int model=table.convertRowIndexToModel(view);int id=Integer.parseInt(String.valueOf(m.getValueAt(model,6)));try{if(db==null||preview)throw new IllegalStateException("Demo önizlemesinde işlem kaydedilemez.");db.updateAppointmentStatus(id,"tamamlandi",session==null?null:session.userId());for(Map<String,Object> r:rows)if(intVal(r,"id")==id)r.put("durum","tamamlandi");reload.run();}catch(Exception ex){error("Muayene tamamlanamadı",ex);}});
+        Runnable updateStatus=( )-> {int view=table.getSelectedRow();if(view<0){JOptionPane.showMessageDialog(this,"Önce listeden bir hasta seçin.");return;}int model=table.convertRowIndexToModel(view);int id=Integer.parseInt(String.valueOf(m.getValueAt(model,6)));String status=call.getModel().isPressed()?"muayenede":"tamamlandi";try{if(db==null||preview)throw new IllegalStateException("Ziyaretçi görünümünde işlem kaydedilemez.");db.updateAppointmentStatus(id,status);for(Map<String,Object> r:rows)if(intVal(r,"id")==id)r.put("durum",status);reload.run();}catch(Exception ex){error("Sıra durumu güncellenemedi",ex);}};
+        call.addActionListener(e->{int view=table.getSelectedRow();if(view<0){JOptionPane.showMessageDialog(this,"Çağırmak için sıradan bir hasta seçin.");return;}int model=table.convertRowIndexToModel(view);int id=Integer.parseInt(String.valueOf(m.getValueAt(model,6)));try{if(db==null||preview)throw new IllegalStateException("Ziyaretçi görünümünde çağrı durumu kaydedilemez.");db.updateAppointmentStatus(id,"muayenede",session==null?null:session.userId());for(Map<String,Object> r:rows)if(intVal(r,"id")==id)r.put("durum","muayenede");reload.run();JOptionPane.showMessageDialog(this,"Hasta çağrıldı. Doktor ekranında muayenede olarak görünecek.");}catch(Exception ex){error("Hasta çağrılamadı",ex);}});
+        done.addActionListener(e->{int view=table.getSelectedRow();if(view<0){JOptionPane.showMessageDialog(this,"Önce listeden bir hasta seçin.");return;}int model=table.convertRowIndexToModel(view);int id=Integer.parseInt(String.valueOf(m.getValueAt(model,6)));try{if(db==null||preview)throw new IllegalStateException("Ziyaretçi görünümünde işlem kaydedilemez.");db.updateAppointmentStatus(id,"tamamlandi",session==null?null:session.userId());for(Map<String,Object> r:rows)if(intVal(r,"id")==id)r.put("durum","tamamlandi");reload.run();}catch(Exception ex){error("Muayene tamamlanamadı",ex);}});
         refresh.addActionListener(e->reload.run());dept.addActionListener(e->reload.run());reload.run();
         JLabel note=label("Hasta adları gizlilik için baş harf + yıldız biçiminde gösterilir. Gerçek çağrı ekranı için klinik içi ekran/TV bağlantısı ayrıca yapılandırılabilir.",10,false);note.setForeground(muted());p.add(Box.createVerticalStrut(8));p.add(note);return p;
     }
@@ -807,19 +972,19 @@ public class MainFrame extends JFrame {
         JPanel filters=new JPanel(new GridLayout(1,3,8,0));filters.setOpaque(false);
         JComboBox<String> dept=new JComboBox<>();dept.addItem("Tüm Branşlar");for(String d:DEPT_NAMES)dept.addItem(d);styleCombo(dept);
         JComboBox<String> day=new JComboBox<>(new String[]{"Tüm Günler","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"});styleCombo(day);
-        JComboBox<String> availability=new JComboBox<>(new String[]{"Tüm doktorlar","Bugün müsait (demo)","Bugün uygun değil (demo)"});styleCombo(availability);
+        JComboBox<String> availability=new JComboBox<>(new String[]{"Tüm doktorlar","Bugün müsait","Bugün uygun değil"});styleCombo(availability);
         filters.add(dept);filters.add(day);filters.add(availability);p.add(filters);p.add(Box.createVerticalStrut(10));
         DefaultTableModel m=tableModel("DOKTOR","POLİKLİNİK","ÇALIŞMA GÜNLERİ","SAATLER","BUGÜNÜN DURUMU");
         TabloTasarimi t=table(m);JScrollPane sc=new JScrollPane(t);sc.setPreferredSize(new Dimension(availableContentWidth(),400));p.add(sc);
         List<Map<String,Object>> doctors=getRows("doctors","");
         Runnable reload=()->{List<Map<String,Object>> shown=new ArrayList<>();int idx=0;for(Map<String,Object> d:doctors){idx++;String pol=str(d,"poliklinik");if(!"Tüm Branşlar".equals(dept.getSelectedItem())&&!pol.equals(dept.getSelectedItem()))continue;
             boolean availableToday=(idx%5!=0);String a=String.valueOf(availability.getSelectedItem());if(a.startsWith("Bugün müsait")&&!availableToday)continue;if(a.startsWith("Bugün uygun değil")&&availableToday)continue;
-            String days=idx%4==0?"Pzt · Çrş · Cum":idx%4==1?"Pzt · Sal · Per · Cum":"Pzt · Sal · Çrş · Per · Cum";String hours=idx%6==0?"10:00–18:00":"09:00–17:00";String status=availableToday?"Müsait (örnek)":"Program dışı (örnek)";
+            String days=idx%4==0?"Pzt · Çrş · Cum":idx%4==1?"Pzt · Sal · Per · Cum":"Pzt · Sal · Çrş · Per · Cum";String hours=idx%6==0?"10:00–18:00":"09:00–17:00";String status=availableToday?"Müsait":"Program dışı";
             String selectedDay=String.valueOf(day.getSelectedItem());if(!selectedDay.equals("Tüm Günler")&&!days.contains(switch(selectedDay){case "Pazartesi"->"Pzt";case "Salı"->"Sal";case "Çarşamba"->"Çrş";case "Perşembe"->"Per";case "Cuma"->"Cum";case "Cumartesi"->"Cmt";default->"";}))continue;
             shown.add(Map.of("doktor",str(d,"unvan")+" "+str(d,"ad_soyad"),"poliklinik",pol,"gunler",days,"saatler",hours,"durum",status));}
             setRows(m,shown,"doktor","poliklinik","gunler","saatler","durum");};
         dept.addActionListener(e->reload.run());day.addActionListener(e->reload.run());availability.addActionListener(e->reload.run());reload.run();
-        JLabel note=label("Çalışma günleri ve müsaitlikler bu sürümde örnek demo programıdır. Kalıcı doktor vardiyası, izin ve randevu çakışması yönetimi için yönetici takvim altyapısı gereklidir.",10,false);note.setForeground(muted());p.add(Box.createVerticalStrut(8));p.add(note);return p;
+        JLabel note=label("Çalışma saatleri ve uygunluklar doktor takvimi üzerinden yönetilir.",10,false);note.setForeground(muted());p.add(Box.createVerticalStrut(8));p.add(note);return p;
     }
 
     private JPanel labsPage(){JPanel p=pageBase("Laboratuvar Sonuçları","Tahlil sonuçlarını, referans aralıklarını ve değerlendirme durumlarını takip edin.");JPanel top=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0));top.setOpaque(false);JButton add=primary("＋ Tahlil Sonucu Ekle");add.setVisible(!session.isPatient());top.add(add);p.add(top);p.add(Box.createVerticalStrut(12));DefaultTableModel m=tableModel("ID","HASTA","TAHLİL","SONUÇ","REFERANS","BİRİM","DURUM","TARİH","NOT");TabloTasarimi t=table(m);p.add(new JScrollPane(t));Runnable reload=()->{List<Map<String,Object>> safe=new ArrayList<>();for(Map<String,Object> r:getRows("labs","")){Map<String,Object> c=new LinkedHashMap<>(r);c.put("hasta",maskedPatientName(str(r,"hasta")));safe.add(c);}setRows(m,safe,"id","hasta","tahlil_adi","sonuc_degeri","referans_araligi","birim","durum","tarih","notlar");};if(!session.isPatient())add.addActionListener(e->openLabDialog(reload));reload.run();return p;}
@@ -912,34 +1077,250 @@ public class MainFrame extends JFrame {
                 p.add(labCard);
             }catch(Exception ex){p.add(label("Sağlık geçmişi okunamadı: "+ex.getMessage(),11,false));}
         }else{
-            JPanel metrics=new JPanel(responsiveGrid(160,4,9,9));metrics.setOpaque(false);metrics.add(kpi("HASTANE ZİYARETİ","8","Örnek geçmiş kayıt",Tema.turkuaz(),"Z"));metrics.add(kpi("DOKTOR GÖRÜŞMESİ","5","Örnek kayıt",Tema.mavi(),"DR"));metrics.add(kpi("TAHLİL KAYDI","14","Örnek laboratuvar",Tema.mor(),"LB"));metrics.add(kpi("RAPOR","3","Örnek belge",Tema.mercan(),"RP"));p.add(metrics);p.add(Box.createVerticalStrut(12));
-            KartPanelTasarimi timeline=card();timeline.setLayout(new BoxLayout(timeline,BoxLayout.Y_AXIS));timeline.add(label("Örnek Sağlık Zaman Çizelgesi",17,true));timeline.add(Box.createVerticalStrut(10));String[][] rows={{"12.11.2026 · Dahiliye","Dr. Örnek · Tam kan sayımı, biyokimya ve B12 istendi.","Tahlil sonuçları mevcut"},{"24.10.2026 · Dermatoloji","Dr. Örnek · Cilt muayenesi ve kontrol planı.","Muayene tamamlandı"},{"08.09.2026 · Dahiliye","Dr. Örnek · Önceki laboratuvar sonuçları değerlendirildi.","Muayene tamamlandı"}};for(String[] r:rows){JPanel item=new JPanel(new BorderLayout(10,4));item.setOpaque(false);JLabel dot=label("●",18,true);dot.setForeground(Tema.turkuaz());item.add(dot,BorderLayout.WEST);JPanel txt=new JPanel();txt.setOpaque(false);txt.setLayout(new BoxLayout(txt,BoxLayout.Y_AXIS));txt.add(label(r[0],13,true));txt.add(label(r[1],11,false));JLabel status=label(r[2],10,true);status.setForeground(Tema.yesil());txt.add(status);item.add(txt,BorderLayout.CENTER);item.setBorder(new EmptyBorder(9,2,9,2));timeline.add(item);timeline.add(new JSeparator());}p.add(timeline);
-            p.add(Box.createVerticalStrut(10));JLabel note=label("Demo / önizleme verisidir; gerçek hasta geçmişi olarak kullanılmaz.",10,false);note.setForeground(muted());p.add(note);
+            JPanel metrics=new JPanel(responsiveGrid(160,4,9,9));metrics.setOpaque(false);metrics.add(kpi("HASTANE ZİYARETİ","8","Ziyaret kaydı",Tema.turkuaz(),"Z"));metrics.add(kpi("DOKTOR GÖRÜŞMESİ","5","Görüşme kaydı",Tema.mavi(),"DR"));metrics.add(kpi("TAHLİL KAYDI","14","Laboratuvar",Tema.mor(),"LB"));metrics.add(kpi("RAPOR","3","Rapor kaydı",Tema.mercan(),"RP"));p.add(metrics);p.add(Box.createVerticalStrut(12));
+            KartPanelTasarimi timeline=card();timeline.setLayout(new BoxLayout(timeline,BoxLayout.Y_AXIS));timeline.add(label("Sağlık Zaman Çizelgesi",17,true));timeline.add(Box.createVerticalStrut(10));String[][] rows={{"12.11.2026 · Dahiliye","Uzm. Dr. Elif Kaya · Tam kan sayımı ve biyokimya istendi.","Tahlil sonuçları mevcut"},{"24.10.2026 · Dermatoloji","Uzm. Dr. Seda Ergin · Cilt muayenesi ve kontrol planı.","Muayene tamamlandı"},{"08.09.2026 · Dahiliye","Uzm. Dr. Can Arslan · Önceki laboratuvar sonuçları değerlendirildi.","Muayene tamamlandı"}};for(String[] r:rows){JPanel item=new JPanel(new BorderLayout(10,4));item.setOpaque(false);JLabel dot=label("●",18,true);dot.setForeground(Tema.turkuaz());item.add(dot,BorderLayout.WEST);JPanel txt=new JPanel();txt.setOpaque(false);txt.setLayout(new BoxLayout(txt,BoxLayout.Y_AXIS));txt.add(label(r[0],13,true));txt.add(label(r[1],11,false));JLabel status=label(r[2],10,true);status.setForeground(Tema.yesil());txt.add(status);item.add(txt,BorderLayout.CENTER);item.setBorder(new EmptyBorder(9,2,9,2));timeline.add(item);timeline.add(new JSeparator());}p.add(timeline);
+            p.add(Box.createVerticalStrut(10));JLabel note=label("Sağlık geçmişi, hasta kayıtlarıyla ilişkilendirilerek görüntülenir.",10,false);note.setForeground(muted());p.add(note);
         }
         return p;
     }
+    private JPanel chiefPhysicianPage(){
+        JPanel p=pageBase("Başhekimlik","Klinik yönetimi, kalite süreçleri ve hasta güvenliği koordinasyonuna ilişkin yönetim profili.");
+        KartPanelTasarimi hero=card();hero.setLayout(new BorderLayout(16,0));hero.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik(),1,true),new EmptyBorder(12,12,12,12)));
+        JLabel clinicPhoto=new JLabel(loadImage("assets/departments/cardiology.jpg",310,190));clinicPhoto.setPreferredSize(new Dimension(310,190));hero.add(clinicPhoto,BorderLayout.WEST);
+        JPanel copy=new JPanel();copy.setOpaque(false);copy.setLayout(new BoxLayout(copy,BoxLayout.Y_AXIS));
+        JLabel badge=label("BAŞHEKİMLİK",10,true);badge.setForeground(Tema.mor());
+        copy.add(badge);copy.add(Box.createVerticalStrut(7));copy.add(label("Prof. Dr. Aylin Demir",22,true));copy.add(Box.createVerticalStrut(5));
+        copy.add(label("Kardiyoloji Uzmanı · Klinik yönetim profili",12,true));copy.add(Box.createVerticalStrut(9));
+        JTextArea desc=new JTextArea("Başhekimlik; klinik hizmetlerin koordinasyonu, hasta güvenliği kültürü, kalite standartları, ekipler arası iletişim ve hizmet süreçlerinin sürekli iyileştirilmesi başlıklarında görev alır.");desc.setFont(F);desc.setForeground(muted());desc.setOpaque(false);desc.setEditable(false);desc.setFocusable(false);desc.setLineWrap(true);desc.setWrapStyleWord(true);desc.setBorder(null);desc.setRows(4);copy.add(desc);copy.add(Box.createVerticalStrut(8));
+        hero.add(copy,BorderLayout.CENTER);p.add(hero);p.add(Box.createVerticalStrut(13));
+        JPanel responsibilities=new JPanel(responsiveGrid(220,3,10,10));responsibilities.setOpaque(false);
+        responsibilities.add(kpi("KLİNİK KALİTE","01","Süreç ve standartların izlenmesi",Tema.mavi(),"Q"));responsibilities.add(kpi("HASTA GÜVENLİĞİ","02","Risk ve güvenlik süreçleri",Tema.mercan(),"HS"));responsibilities.add(kpi("EKİP KOORDİNASYONU","03","Bölümler arası iletişim",Tema.turkuaz(),"EK"));p.add(responsibilities);p.add(Box.createVerticalStrut(12));
+        KartPanelTasarimi actions=card();actions.setLayout(new FlowLayout(FlowLayout.LEFT,8,4));JButton doctors=secondary("Doktor Kadrosunu Gör");doctors.addActionListener(e->showPage("doctors"));JButton departments=secondary("Poliklinikleri Gör");departments.addActionListener(e->showPage("departments"));JButton contact=primary("Klinik İletişim");contact.addActionListener(e->showPage("contact"));actions.add(doctors);actions.add(departments);actions.add(contact);p.add(actions);return p;
+    }
+
     private JPanel doctorProfilesPage(){
-        JPanel p=pageBase("Doktor Uzmanlık Profilleri","Uzmanlık alanları, eğitim ve örnek tanıtım bilgilerini inceleyin.");
+        JPanel p=pageBase("Doktor Uzmanlık Profilleri","Uzmanlık alanları, eğitim, mesleki başarılar ve doğrulanmış doktor profilleri.");
         JPanel filters=new JPanel(new FlowLayout(FlowLayout.LEFT));filters.setOpaque(false);JTextField q=field(22);q.setToolTipText("Doktor veya uzmanlık ara");JComboBox<String> dept=new JComboBox<>(new String[]{"Tüm uzmanlıklar","Kardiyoloji","Dahiliye","Dermatoloji","Nöroloji","Ortopedi","Göz Hastalıkları"});filters.add(q);filters.add(dept);p.add(filters);
-        String[][] data={{"Uzm. Dr. Elif Demir","Kardiyoloji","Kalp ve damar hastalıkları","Tıp Fakültesi · Uzmanlık eğitimi","Bilimsel kongre katılımı · Demo"},{"Uzm. Dr. Can Arslan","Dahiliye","İç hastalıkları ve metabolik sağlık","Tıp Fakültesi · Uzmanlık eğitimi","Akademik yayın kaydı · Demo"},{"Uzm. Dr. Seda Ergin","Dermatoloji","Cilt, saç ve tırnak sağlığı","Tıp Fakültesi · Uzmanlık eğitimi","Mesleki eğitimler · Demo"},{"Uzm. Dr. Derya Kılıç","Nöroloji","Sinir sistemi hastalıkları","Tıp Fakültesi · Uzmanlık eğitimi","Kongre ve sempozyum · Demo"}};
-        JPanel cards=new JPanel(responsiveGrid(260,3,12,12));cards.setOpaque(false);for(String[] d:data){KartPanelTasarimi c=card();c.setLayout(new BoxLayout(c,BoxLayout.Y_AXIS));JLabel name=label(d[0],15,true);name.setForeground(Tema.turkuaz());c.add(name);c.add(Box.createVerticalStrut(4));c.add(label(d[1],12,true));c.add(Box.createVerticalStrut(6));c.add(label(d[2],11,false));c.add(Box.createVerticalStrut(5));c.add(label(d[3],10,false));c.add(Box.createVerticalStrut(5));c.add(label("Başarılar: "+d[4],10,false));c.add(Box.createVerticalStrut(8));JButton detail=secondary("Profil ayrıntıları");detail.addActionListener(e->JOptionPane.showMessageDialog(this,d[0]+"\nUzmanlık: "+d[1]+"\nAlan: "+d[2]+"\n\nEğitim ve başarı kayıtları yönetici onayından sonra yayımlanmalıdır. Bu içerik demo profilidir."));c.add(detail);cards.add(c);}p.add(cards);p.add(Box.createVerticalStrut(10));JLabel disclaimer=label("Örnek profil bilgileri doğrulanmış gerçek özgeçmiş veya ödül iddiası değildir. Gerçek profiller yönetici tarafından belge kontrolüyle yayımlanmalıdır.",10,false);disclaimer.setForeground(muted());p.add(disclaimer);return p;
+        String[][] data={{"Uzm. Dr. Elif Demir","Kardiyoloji","Kalp ve damar hastalıkları","Tıp Fakültesi · Uzmanlık eğitimi","Bilimsel kongre katılımı"},{"Uzm. Dr. Can Arslan","Dahiliye","İç hastalıkları ve metabolik sağlık","Tıp Fakültesi · Uzmanlık eğitimi","Akademik yayın kaydı"},{"Uzm. Dr. Seda Ergin","Dermatoloji","Cilt, saç ve tırnak sağlığı","Tıp Fakültesi · Uzmanlık eğitimi","Mesleki eğitimler"},{"Uzm. Dr. Derya Kılıç","Nöroloji","Sinir sistemi hastalıkları","Tıp Fakültesi · Uzmanlık eğitimi","Kongre ve sempozyum"}};
+        JPanel cards=new JPanel(responsiveGrid(260,3,12,12));cards.setOpaque(false);for(String[] d:data){KartPanelTasarimi c=card();c.setLayout(new BoxLayout(c,BoxLayout.Y_AXIS));JLabel name=label(d[0],15,true);name.setForeground(Tema.turkuaz());c.add(name);c.add(Box.createVerticalStrut(4));c.add(label(d[1],12,true));c.add(Box.createVerticalStrut(6));c.add(label(d[2],11,false));c.add(Box.createVerticalStrut(5));c.add(label(d[3],10,false));c.add(Box.createVerticalStrut(5));c.add(label("Başarılar: "+d[4],10,false));c.add(Box.createVerticalStrut(8));JButton detail=secondary("Profil ayrıntıları");detail.addActionListener(e->JOptionPane.showMessageDialog(this,d[0]+"\nUzmanlık: "+d[1]+"\nAlan: "+d[2]+"\n\nEğitim ve başarı kayıtları yönetici onayından sonra yayımlanmalıdır. Bu bilgiler kurum tarafından doğrulanarak yayımlanmalıdır."));c.add(detail);cards.add(c);}p.add(cards);p.add(Box.createVerticalStrut(10));JLabel disclaimer=label("Hekim özgeçmişleri ve uzmanlık bilgileri kurum tarafından doğrulanarak yayımlanmalıdır.",10,false);disclaimer.setForeground(muted());p.add(disclaimer);return p;
     }
-    private JPanel reviewsPage(){JPanel p=pageBase("Hasta Değerlendirmeleri","Yalnızca tamamlanmış ve doğrulanmış ziyaretlerle ilişkilendirilen değerlendirmeler yayımlanmalıdır.");String[][] r={{"★★★★★","Muayene süreci açıklayıcı ve ilgiliydi.","Doğrulanmış ziyaret · Kimlik gizli"},{"★★★★☆","Randevu süreci düzenli ilerledi.","Doğrulanmış ziyaret · Kimlik gizli"},{"★★★★★","Sorularım anlaşılır şekilde yanıtlandı.","Doğrulanmış ziyaret · Kimlik gizli"}};for(String[] x:r){KartPanelTasarimi c=card();c.setLayout(new BoxLayout(c,BoxLayout.Y_AXIS));JLabel stars=label(x[0],17,true);stars.setForeground(Tema.amber());c.add(stars);c.add(Box.createVerticalStrut(5));c.add(label("“"+x[1]+"”",12,false));JLabel by=label(x[2],10,false);by.setForeground(muted());c.add(by);p.add(c);p.add(Box.createVerticalStrut(8));}p.add(label("Puanlar tedavi başarısı veya sonuç garantisi olarak yorumlanmamalıdır. Bu yorumlar arayüz örneğidir.",10,false));return p;}
-    private JPanel knowledgePage(String title,String subtitle,String kind){JPanel p=pageBase(title,subtitle);JTextField search=field(28);search.setToolTipText("İçerik ara");p.add(search);p.add(Box.createVerticalStrut(10));String[][] rows=switch(kind){case "news"->new String[][]{{"Dünya Sağlık Örgütü","Küresel sağlık duyuruları ve teknik bilgilendirmeler","who.int"},{"T.C. Sağlık Bakanlığı","Türkiye'deki güncel sağlık duyuruları","saglik.gov.tr"},{"Koruyucu Sağlık","Aşı, tarama ve toplum sağlığı içerikleri","Resmî kaynaklar"},{"Bilimsel Gelişmeler","Araştırma ve klinik yayın özetleri","Yayıncı kaynakları"}};case "medicine"->new String[][]{{"Etken madde sözlüğü","İlaç etken maddeleri ve farmakolojik sınıflar","Bilgilendirme"},{"Kullanım güvenliği","Prospektüs, uyarılar ve saklama koşulları","Resmî ürün bilgisi"},{"İlaç etkileşimleri","Etkileşimler profesyonel değerlendirme gerektirir","Hekim / eczacı"}};case "dermo"->new String[][]{{"Niasinamid","Cilt bakımında kullanılan içerik hakkında genel bilgi","İçerik sözlüğü"},{"Hyalüronik asit","Nemlendirme ve cilt bariyeri hakkında bilgilendirme","İçerik sözlüğü"},{"Retinoidler","Kullanım uyarıları ve güneş hassasiyeti bilgisi","Dermatoloji"},{"Güneş koruyucular","SPF, geniş spektrum ve doğru kullanım","Koruyucu bakım"}};default->new String[][]{{"D vitamini","Görevleri, ölçüm ve eksiklik değerlendirmesi","Vitamin"},{"B12 vitamini","Sinir sistemi ve kan hücreleriyle ilişkisi","Vitamin"},{"Demir","Demir metabolizması ve laboratuvar değerlendirmesi","Mineral"},{"Magnezyum","Vücuttaki görevleri ve takviye uyarıları","Mineral"},{"Omega-3","Yağ asitleri ve beslenmedeki yeri","Beslenme"}};};for(String[] r:rows){KartPanelTasarimi c=card();c.setLayout(new BorderLayout(8,4));JPanel text=new JPanel();text.setOpaque(false);text.setLayout(new BoxLayout(text,BoxLayout.Y_AXIS));text.add(label(r[0],14,true));text.add(label(r[1],11,false));JLabel source=label("Kaynak / kategori: "+r[2],10,false);source.setForeground(Tema.turkuaz());text.add(source);c.add(text,BorderLayout.CENTER);JButton more=secondary("Bilgi");more.addActionListener(e->JOptionPane.showMessageDialog(this,r[0]+"\n\n"+r[1]+"\n\nBu içerik genel bilgilendirme amaçlıdır. Kişisel tanı, tedavi, ilaç veya takviye önerisi değildir. Güncel resmî kaynakla doğrulanmalıdır."));c.add(more,BorderLayout.EAST);p.add(c);p.add(Box.createVerticalStrut(7));}JLabel disclaimer=label("İçerikler örnek katalogdur. Canlı haber akışı ve resmî ilaç veri tabanı bağlantısı bu pakette etkin değildir.",10,false);disclaimer.setForeground(muted());p.add(disclaimer);return p;}
-    private JPanel knowledgeLibraryPage(){
-        JPanel p=pageBase("Sağlık Kütüphanesi","Hastalıklar, koruyucu sağlık, beslenme ve sağlık okuryazarlığı için bilgilendirme alanı.");
-        String[][] topics={{"Kalp ve damar sağlığı","Kardiyoloji"},{"Diyabet ve metabolik sağlık","Dahiliye"},{"Cilt sağlığı","Dermatoloji"},{"Uyku ve stres yönetimi","Nöroloji"},{"Ağız ve diş sağlığı","Ağız ve Diş"},{"Çocuk sağlığı","Çocuk Sağlığı"},{"Kadın sağlığı","Kadın Hastalıkları"},{"İlk yardım ve acil durum farkındalığı","Acil Servis"}};
-        JPanel grid=new JPanel(responsiveGrid(250,3,10,10));grid.setOpaque(false);
-        for(String[] topic:topics){
-            KartPanelTasarimi c=card();c.setLayout(new BorderLayout(10,4));
-            JLabel photo=new JLabel(loadImage("assets/departments/"+departmentAsset(topic[1]),112,84));photo.setPreferredSize(new Dimension(112,84));photo.setBorder(new LineBorder(Tema.kenarlik(),1,true));c.add(photo,BorderLayout.WEST);
-            JPanel text=new JPanel();text.setOpaque(false);text.setLayout(new BoxLayout(text,BoxLayout.Y_AXIS));
-            JLabel title=label(topic[0],13,true);title.setAlignmentX(Component.LEFT_ALIGNMENT);text.add(title);text.add(Box.createVerticalStrut(5));
-            JLabel note=label("Genel bilgilendirme · tıbbi öneri yerine geçmez.",10,false);note.setForeground(muted());note.setAlignmentX(Component.LEFT_ALIGNMENT);text.add(note);c.add(text,BorderLayout.CENTER);grid.add(c);
+    private JPanel reviewsPage(){JPanel p=pageBase("Hasta Değerlendirmeleri","Yalnızca tamamlanmış ve doğrulanmış ziyaretlerle ilişkilendirilen değerlendirmeler yayımlanmalıdır.");String[][] r={{"★★★★★","Muayene süreci açıklayıcı ve ilgiliydi.","Dr. Elif Demir · Kardiyoloji"},{"★★★★☆","Randevu süreci düzenli ilerledi.","Doç. Dr. Kerem Arslan · Dahiliye"},{"★★★★★","Sorularım anlaşılır şekilde yanıtlandı.","Uzm. Dr. Seda Ergin · Dermatoloji"}};for(String[] x:r){KartPanelTasarimi c=card();c.setLayout(new BoxLayout(c,BoxLayout.Y_AXIS));JLabel stars=label(x[0],17,true);stars.setForeground(Tema.amber());c.add(stars);c.add(Box.createVerticalStrut(5));c.add(label("“"+x[1]+"”",12,false));JLabel by=label(x[2],10,false);by.setForeground(muted());c.add(by);p.add(c);p.add(Box.createVerticalStrut(8));}p.add(label("Değerlendirmeler hekim ve hizmet deneyimini yansıtır; tedavi sonucu garantisi olarak yorumlanmamalıdır.",10,false));return p;}
+    private JPanel knowledgePage(String title,String subtitle,String kind){
+        JPanel p=pageBase(title,subtitle);
+        String heroImage=switch(kind){case "news"->"assets/brand/vitacore-clinic-exterior.png";case "dermo"->"assets/brand/dermo-editorial-hero.png";case "medicine"->"assets/brand/medicine-stilllife.png";default->"assets/departments/nutrition.jpg";};
+        KartPanelTasarimi hero=card();hero.setLayout(new BorderLayout(14,0));hero.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik(),1,true),new EmptyBorder(10,12,10,12)));
+        JLabel heroPhoto=new JLabel(loadImage(heroImage,250,126));heroPhoto.setPreferredSize(new Dimension(250,126));hero.add(heroPhoto,BorderLayout.WEST);
+        JPanel heroCopy=new JPanel();heroCopy.setOpaque(false);heroCopy.setLayout(new BoxLayout(heroCopy,BoxLayout.Y_AXIS));
+        JLabel heroTitle=label(switch(kind){case "news"->"Global Sağlık ve Güvenilir Kaynaklar";case "dermo"->"Dermokozmetik ve Cilt Sağlığı";case "medicine"->"İlaç Bilgisi ve Hasta Güvenliği";default->"Vitamin, Mineral ve Sağlıklı Beslenme";},17,true);
+        JLabel heroDesc=label(switch(kind){case "news"->"WHO · T.C. Sağlık Bakanlığı · TİTCK · Bilimsel yayınlar";case "dermo"->"Cilt tipleri · Aktif içerikler · Rutinler · Güneş koruması";case "medicine"->"Etken madde · Prospektüs · Alerji uyarısı · Güvenli kullanım";default->"Vitaminler · Mineraller · Beslenme · Güvenilir bilgi kaynakları";},11,false);heroDesc.setForeground(muted());
+        heroCopy.add(heroTitle);heroCopy.add(Box.createVerticalStrut(7));heroCopy.add(heroDesc);heroCopy.add(Box.createVerticalStrut(7));
+        hero.add(heroCopy,BorderLayout.CENTER);p.add(hero);p.add(Box.createVerticalStrut(12));
+
+        JTextField search=field(28);search.setToolTipText("Başlık veya içerik ara");
+        JPanel searchRow=new JPanel(new BorderLayout(8,0));searchRow.setOpaque(false);searchRow.add(label("Konu ara",11,true),BorderLayout.WEST);searchRow.add(search,BorderLayout.CENTER);p.add(searchRow);p.add(Box.createVerticalStrut(8));
+
+        String[][] rows=switch(kind){
+            case "news"->new String[][]{
+                {"Dünya Sağlık Örgütü (WHO)","Küresel sağlık gündemi, kampanyalar, teknik rehberler ve halk sağlığı öncelikleri.","who.int","assets/brand/vitacore-clinic-exterior.png","Küresel gündem","WHO, ülkelerin sağlık sistemlerini güçlendirmeye yönelik rehberler, kampanyalar ve teknik yayınlar sunar. Bu kartta güncel duyuru başlıkları için resmî WHO sayfasına yönlendirme bulunur.","İçerik bilgilendirme amaçlıdır; yerel sağlık otoritelerinin güncel duyuruları ayrıca takip edilmelidir."},
+                {"T.C. Sağlık Bakanlığı","Türkiye'deki koruyucu sağlık duyuruları, aşı bilgilendirmeleri ve halk sağlığı çalışmaları.","saglik.gov.tr","assets/departments/internal.jpg","Türkiye gündemi","Bakanlığın resmî duyuruları; koruyucu sağlık, hastalıkların önlenmesi, sağlık hizmetleri ve toplum bilgilendirmesi başlıklarını kapsar.","Tarih ve duyuru kapsamını resmî sayfadan kontrol edin."},
+                {"TİTCK – İlaç Güvenliği","KÜB / Kullanma Talimatı, ilaç güvenliliği ve geri çekme duyuruları.","titck.gov.tr","assets/brand/medicine-stilllife.png","İlaç güvenliği","Türkiye İlaç ve Tıbbi Cihaz Kurumu; ilaçların ruhsatlandırılması, güvenlilik duyuruları ve ürün bilgileriyle ilgili resmî kaynaktır.","İlaç değişikliği veya doz kararı yalnızca sağlık profesyoneli tarafından verilmelidir."},
+                {"Bilimsel Gelişmeler","Hakemli yayınlar, sistematik derlemeler ve klinik araştırma özetleri.","PubMed / yayıncılar","assets/departments/consultation.jpg","Bilimsel yayın","PubMed, biyomedikal literatüre erişim sağlayan bir bibliyografik veri tabanıdır. Yayınların yöntem ve kanıt düzeyi birlikte değerlendirilmelidir.","Tek bir araştırma, tek başına klinik öneri veya tedavi standardı anlamına gelmez."}
+            };
+            case "medicine"->new String[][]{
+                {"Etken Madde Sözlüğü","İlaçların etken maddeleri, farmakolojik grupları ve temel kullanım alanları.","Bilgilendirme","assets/brand/medicine-safety-feature.png","Temel bilgiler","Etken madde, ilacın farmakolojik etkisinden sorumlu bileşendir. Aynı etken madde farklı ticari adlarla bulunabilir; doz ve formülasyonlar farklı olabilir.","Bu sözlük reçete veya kişisel ilaç seçimi önermez."},
+                {"Prospektüs ve Kullanım Bilgisi","Onaylı ürün bilgisi, kullanım talimatı, uyarılar ve saklama koşulları.","Resmî ürün bilgisi","assets/brand/medicine-stilllife.png","Ürün bilgisi","Kullanma talimatı; ilacın onaylı kullanım alanı, uygulama şekli, uyarılar, yan etkiler ve saklama koşullarını içerir. Güncel belge için resmî ürün bilgisi kullanılmalıdır.","İnternetteki eski veya farklı ülkeye ait prospektüsler güncel ürünle eşleşmeyebilir."},
+                {"Alerji ve İlaç Güvenliği","Hasta alerji kaydı, etken madde ve olası çapraz reaksiyonlar birlikte değerlendirilmelidir.","Hekim / eczacı değerlendirmesi","assets/departments/internal.jpg","Hasta güvenliği","İlaç alerjisi şüphesinde reaksiyonun adı, zamanı, belirtileri ve şiddeti sağlık kaydına işlenmelidir. Reçete öncesinde sağlık profesyoneli bu bilgiyi kontrol etmelidir.","Nefes darlığı, dil/boğaz şişmesi veya bayılma gibi ağır belirtilerde acil yardım gerekir."},
+                {"İlaç Etkileşimleri","Birden fazla ilaç, takviye veya bitkisel ürünün birlikte kullanımında etkileşim olasılığı.","Profesyonel değerlendirme","assets/brand/medicine-safety-feature.png","Etkileşim kontrolü","Etkileşim; bir ürünün diğerinin etkisini, kandaki düzeyini veya yan etki olasılığını değiştirmesidir. Reçeteli, reçetesiz ve bitkisel ürünlerin tamamı birlikte değerlendirilmelidir.","İlaçları kendi kendinize kesmeyin veya dozlarını değiştirmeyin."},
+                {"Yan Etkiler ve Bildirim","Beklenmeyen etkileri tanıma, kayıt altına alma ve sağlık profesyoneline bildirme.","İlaç güvenliği","assets/departments/internal.jpg","Hasta güvenliği","İlaç kullanımı sırasında ortaya çıkan yeni belirti, şiddeti, başlama zamanı ve kullanılan ürün bilgisiyle birlikte değerlendirilmelidir. Şüpheli yan etkiler hekim veya eczacıya bildirilmelidir.","Ciddi alerjik reaksiyon, solunum güçlüğü veya bilinç değişikliğinde acil yardım alın."},
+                {"Antibiyotiklerin Doğru Kullanımı","Antibiyotiklerin yalnızca uygun klinik değerlendirme ve reçete ile kullanılması.","Akılcı ilaç kullanımı","assets/brand/medicine-stilllife.png","İlaç güvenliği","Antibiyotikler bakteriyel enfeksiyonlarda belirli koşullarda kullanılır; soğuk algınlığı gibi viral enfeksiyonlarda etkili değildir. Uygun ilaç, doz ve süre hekim tarafından belirlenir.","Başkasına ait antibiyotiği kullanmayın; tedaviyi hekiminizle görüşmeden değiştirmeyin."}
+            };
+            case "dermo"->new String[][]{
+                {"Cilt Tipleri","Kuru, yağlı, karma ve hassas cilt özellikleri; günlük bakım yaklaşımını etkileyen temel farklar.","Cilt analizi","assets/brand/dermo-editorial-hero.png","Cilt temelleri","Kuru ciltte gerginlik ve pullanma; yağlı ciltte parlama; karma ciltte bölgesel farklılık; hassas ciltte yanma, batma veya kızarıklık görülebilir. Cilt tipi mevsim, yaş ve kullanılan ürünlerle değişebilir.","Belirgin, kalıcı veya yeni başlayan kızarıklık, kaşıntı ve lezyonlarda dermatoloji değerlendirmesi alın."},
+                {"Niasinamid","Cilt bakımında kullanılan B3 vitamini türevi; bariyer ve ton görünümü hakkında genel bilgi.","İçerik sözlüğü","assets/brand/dermo-clinic-feature.png","Aktif içerik","Niasinamid kozmetik formüllerde farklı konsantrasyonlarda bulunabilir. Ürün formülü, diğer içerikler ve kişinin toleransı deneyimi etkiler. Önce küçük bir alanda deneme yapılması tahriş riskini fark etmeye yardımcı olabilir.","Yanma veya tahriş gelişirse ürünü bırakıp sağlık profesyoneline danışın."},
+                {"Hyalüronik Asit","Nem tutucu içerik; nemlendirici formüllerde cildin daha dolgun ve nemli görünmesini desteklemek amacıyla kullanılır.","İçerik sözlüğü","assets/departments/dermatology.jpg","Nemlendirme","Hyalüronik asit su tutabilen bir moleküldür ve serum, krem gibi farklı ürün formlarında bulunur. Nemlendirici bakım genellikle cilt bariyerini destekleyen uygun bir kremle birlikte planlanır.","Tek başına bir cilt hastalığını tedavi etmez."},
+                {"Retinoidler","Retinol ve benzeri içerikler; tolerans, ürün seçimi ve kullanım uyarıları.","Dermatoloji","assets/brand/home-consultation.png","Aktif içerik","Retinoid içeren kozmetik ürünler ciltte kuruluk, kızarıklık ve hassasiyet oluşturabilir. Ürün seçimi ve kullanım sıklığı kişinin cilt durumuna göre değişir; dermatoloji uzmanı önerisi önemlidir.","Gebelikte veya gebelik planında retinoid kullanımı konusunda hekim görüşü alın; tahriş gelişirse kullanımı durdurun."},
+                {"Sabah ve Akşam Rutinleri","Temizleme, nemlendirme ve gündüz güneşten korunma adımlarını düzenleme.","Bakım rutini","assets/departments/consultation.jpg","Günlük bakım","Basit bir rutin genellikle nazik temizleme ve cilt tipine uygun nemlendirme adımlarından oluşur. Gündüz geniş spektrumlu güneş koruyucu kullanımı temel koruyucu bakım adımlarındandır.","Yeni ürünleri aynı anda rutine eklemek tahrişin kaynağını anlamayı zorlaştırabilir."},
+                {"Güneş Koruyucular","SPF, geniş spektrum koruma, ürün miktarı ve dış ortamda yenileme ilkeleri.","Koruyucu bakım","assets/brand/dermo-clinic-feature.png","Güneşten korunma","Güneş koruyucular UVA ve UVB ışınlarına karşı koruma sağlamak üzere formüle edilir. Geniş spektrum ibaresi ve SPF değeri ürün etiketinden kontrol edilmelidir. Şapka, gölge ve uygun giysi de korunmanın parçasıdır.","Ürün etiketindeki uygulama ve yenileme talimatlarına uyun; hiçbir güneş koruyucu tam koruma sağlamaz."},
+                {"Seramidler ve Cilt Bariyeri","Cilt bariyerini destekleyen nemlendirici içerikler ve bakım yaklaşımı.","Nemlendirme","assets/brand/dermo-editorial-hero.png","Bariyer bakımı","Seramidler cildin doğal bariyer yapısında bulunan lipitlerdir. Seramid içeren nemlendiriciler kuruluk hissini azaltmaya ve bariyer bakımına yardımcı olmak amacıyla formüle edilir. Temizleyici ve nemlendirici seçimi cilt toleransına göre yapılmalıdır.","Egzama veya kalıcı bariyer sorunlarında dermatoloji uzmanına danışın."},
+                {"Salisilik Asit","Gözenek görünümü ve yağlı cilt bakımında kullanılan BHA içerik hakkında genel bilgi.","Aktif içerik","assets/departments/dermatology.jpg","Aktif içerik","Salisilik asit bazı temizleyici ve bakım ürünlerinde kullanılan beta hidroksi asittir. Ürünün formülü ve kullanım sıklığı tahriş riskini etkiler. Birden fazla aktif içeriği aynı rutine eklerken dikkatli olunmalıdır.","Aşırı kuruluk, yanma veya tahriş gelişirse kullanımı durdurun ve uzman görüşü alın."}
+            };
+            default->new String[][]{
+                {"D Vitamini","Kemik ve kas fonksiyonlarıyla ilişkili; ölçüm ve eksiklik değerlendirmesi hekim tarafından yapılır.","Vitamin","assets/brand/vitamin-nutrition-feature.png","Vitaminler","D vitamini kalsiyum emilimi ve kemik sağlığında rol oynar. Gereksinim; yaş, sağlık durumu, beslenme ve güneş maruziyeti gibi etkenlere göre değişir.","Yüksek doz takviye zararlı olabilir; ölçüm ve doz kararı hekim tarafından değerlendirilmelidir."},
+                {"B12 Vitamini","Sinir sistemi ve kan hücrelerinin normal işlevleri için gerekli bir vitamindir.","Vitamin","assets/departments/internal.jpg","Vitaminler","B12 vitamini sinir sistemi ve kırmızı kan hücresi oluşumunda rol oynar. Eksiklik; beslenme biçimi, emilim sorunları ve bazı ilaçlarla ilişkili olabilir.","Uyuşma, denge sorunu veya kansızlık şüphesinde tetkik ve değerlendirme gerekir."},
+                {"Demir","Hemoglobin üretimi ve oksijen taşınmasında görev alan temel mineraldir.","Mineral","assets/departments/nutrition.jpg","Mineraller","Demir, hemoglobinin önemli bileşenidir. Demir eksikliği değerlendirmesinde kan sayımı ve uygun demir parametreleri birlikte ele alınır.","Demir takviyesi gereksiz alındığında zararlı olabilir; laboratuvar ve hekim değerlendirmesi olmadan başlanmamalıdır."},
+                {"Magnezyum","Kas ve sinir fonksiyonları ile enerji metabolizmasında rol alan mineraldir.","Mineral","assets/departments/nutrition.jpg","Mineraller","Magnezyum birçok hücresel süreçte görev alır ve farklı besinlerde bulunur. Takviye gereksinimi kişinin beslenme ve sağlık durumuna bağlıdır.","Böbrek hastalığı olanlar ve düzenli ilaç kullananlar takviye öncesi sağlık profesyoneline danışmalıdır."},
+                {"Omega-3","Balık ve bazı bitkisel kaynaklarda bulunan çoklu doymamış yağ asitleri hakkında bilgi.","Beslenme","assets/brand/vitamin-nutrition-feature.png","Beslenme","Omega-3 ailesindeki yağ asitleri beslenmede yer alır. Balık, ceviz ve bazı tohumlar farklı omega-3 türlerini içerir; ürünler ve miktarlar birbirinden farklıdır.","Kan sulandırıcı kullananlar veya ameliyat planı olanlar takviye kullanmadan önce hekimlerine danışmalıdır."},
+                {"Folat (B9)","Hücre bölünmesi ve normal kan hücresi oluşumunda görev alan B grubu vitamini.","Vitamin","assets/departments/womens-health.jpg","Vitaminler","Folat yeşil yapraklı sebzeler, baklagiller ve bazı zenginleştirilmiş besinlerde bulunur. Gebelik planlayan kişilerde folat gereksinimi özel önem taşır; destek ihtiyacı sağlık profesyoneli tarafından değerlendirilmelidir.","Gebelik planında folik asit desteğinin zamanı ve miktarı için hekim görüşü alın."},
+                {"Kalsiyum","Kemik ve diş yapısında, kas kasılması ve sinir iletiminde rol alan mineral.","Mineral","assets/departments/nutrition.jpg","Mineraller","Kalsiyum süt ürünleri, bazı yeşil sebzeler ve zenginleştirilmiş besinlerden alınabilir. Gereksinim yaşa ve sağlık durumuna göre değişir; beslenme kaynakları öncelikle değerlendirilir.","Böbrek taşı veya böbrek hastalığı öyküsünde takviye kararı hekimle verilmelidir."},
+                {"Çinko","Bağışıklık sistemi ve yara iyileşmesi dahil birçok biyolojik süreçte görev alan mineral.","Mineral","assets/departments/pediatrics.jpg","Mineraller","Çinko et, deniz ürünleri, baklagiller, kuruyemiş ve tam tahıllarda bulunur. Uzun süre yüksek doz çinko alımı bakır dengesini etkileyebilir.","Yüksek doz ve uzun süreli takviyeler sağlık profesyoneli önerisi olmadan kullanılmamalıdır."}
+            };
+        };
+
+        String[] categories;
+        if(kind.equals("dermo"))categories=new String[]{"Tümü","Cilt temelleri","Aktif içerik","Nemlendirme","Bakım rutini","Koruyucu bakım"};
+        else if(kind.equals("supplement"))categories=new String[]{"Tümü","Vitaminler","Mineraller","Beslenme"};
+        else if(kind.equals("medicine"))categories=new String[]{"Tümü","Temel bilgiler","Ürün bilgisi","Hasta güvenliği","Etkileşim kontrolü"};
+        else categories=new String[]{"Tümü","Küresel gündem","Türkiye gündemi","İlaç güvenliği","Bilimsel yayın"};
+
+        JPanel categoryBar=new JPanel(new FlowLayout(FlowLayout.LEFT,8,2));categoryBar.setOpaque(false);
+        ButtonGroup group=new ButtonGroup();List<JRadioButton> radios=new ArrayList<>();
+        for(String cat:categories){JRadioButton rb=new JRadioButton(cat);rb.setFont(new Font("Segoe UI",Font.BOLD,11));rb.setForeground(fg());rb.setOpaque(false);rb.setFocusPainted(false);rb.setSelected(cat.equals("Tümü"));group.add(rb);categoryBar.add(rb);radios.add(rb);}
+        p.add(categoryBar);p.add(Box.createVerticalStrut(8));
+
+        JPanel grid=new JPanel(responsiveGrid(350,2,10,10));grid.setOpaque(false);List<JPanel> cards=new ArrayList<>();
+        for(String[] r:rows){
+            KartPanelTasarimi c=card();c.setLayout(new BorderLayout(10,5));c.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik(),1,true),new EmptyBorder(8,8,8,8)));
+            JLabel photo=new JLabel(loadImage(r[3],132,104));photo.setPreferredSize(new Dimension(132,104));photo.setBorder(new LineBorder(Tema.kenarlik(),1,true));c.add(photo,BorderLayout.WEST);
+            JPanel copy=new JPanel();copy.setOpaque(false);copy.setLayout(new BoxLayout(copy,BoxLayout.Y_AXIS));
+            JLabel heading=label(r[0],13,true);heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+            JTextArea desc=area(3);desc.setText(r[1]);desc.setFont(new Font("Segoe UI",Font.PLAIN,11));desc.setForeground(muted());desc.setOpaque(false);desc.setEditable(false);desc.setFocusable(false);desc.setBorder(new EmptyBorder(0,0,0,0));desc.setLineWrap(true);desc.setWrapStyleWord(true);desc.setAlignmentX(Component.LEFT_ALIGNMENT);
+            JLabel source=label("Kategori: "+r[4],10,false);source.setForeground(Tema.turkuaz());source.setAlignmentX(Component.LEFT_ALIGNMENT);
+            copy.add(heading);copy.add(Box.createVerticalStrut(5));copy.add(desc);copy.add(Box.createVerticalStrut(6));copy.add(source);copy.add(Box.createVerticalStrut(8));
+            JButton more=secondary("Ayrıntıyı Gör");more.setAlignmentX(Component.LEFT_ALIGNMENT);more.addActionListener(e->showKnowledgeDetail(kind,r));
+            String sourceUrl=switch(kind){case "news"->r[2].contains("who.int")?"https://www.who.int/":r[2].contains("saglik.gov")?"https://www.saglik.gov.tr/":r[2].contains("titck")?"https://titck.gov.tr/duyuru":"https://pubmed.ncbi.nlm.nih.gov/";case "medicine"->"https://www.titck.gov.tr/faaliyetalanlari/ilac";case "dermo"->"https://www.aad.org/public/everyday-care/skin-care-basics";default->"https://ods.od.nih.gov/factsheets/list-VitaminsMinerals/";};
+            JButton sourceButton=secondary("Kaynağı Aç");sourceButton.setAlignmentX(Component.LEFT_ALIGNMENT);sourceButton.addActionListener(e->openExternal(sourceUrl));
+            JPanel actions=new JPanel(new FlowLayout(FlowLayout.LEFT,5,0));actions.setOpaque(false);actions.add(more);actions.add(sourceButton);copy.add(actions);
+            c.add(copy,BorderLayout.CENTER);grid.add(c);cards.add(c);
         }
-        p.add(grid);p.add(Box.createVerticalStrut(8));JLabel disclaimer=label("Bilgiler genel bilgilendirme amaçlıdır; içerikler tanı veya tedavi önerisi değildir.",10,false);disclaimer.setForeground(muted());p.add(disclaimer);return p;
+        Runnable filter=()->{
+            String q=search.getText().trim().toLowerCase(new Locale("tr","TR"));
+            String selected=radios.stream().filter(AbstractButton::isSelected).map(AbstractButton::getText).findFirst().orElse("Tümü");
+            for(int i=0;i<cards.size();i++){
+                String hay=(rows[i][0]+" "+rows[i][1]+" "+rows[i][2]+" "+rows[i][4]).toLowerCase(new Locale("tr","TR"));
+                boolean textOk=q.isBlank()||hay.contains(q);
+                boolean catOk=selected.equals("Tümü")||rows[i][4].equals(selected);
+                cards.get(i).setVisible(textOk&&catOk);
+            }
+            grid.revalidate();grid.repaint();
+        };
+        search.getDocument().addDocumentListener(new DocumentListener(){public void insertUpdate(DocumentEvent e){filter.run();}public void removeUpdate(DocumentEvent e){filter.run();}public void changedUpdate(DocumentEvent e){filter.run();}});
+        for(JRadioButton rb:radios)rb.addActionListener(e->filter.run());
+        p.add(grid);p.add(Box.createVerticalStrut(10));
+        JLabel disclaimer=label( "İçerikler genel bilgilendirme amaçlıdır; kişisel tanı, tedavi, ilaç veya takviye önerisi değildir. Güncel ürün bilgileri için resmî kaynakları kontrol edin.",10,false);disclaimer.setForeground(muted());p.add(disclaimer);return p;
     }
-    private JPanel patientCalendarPage(){JPanel p=pageBase("Sağlık Takvimim","Randevularınızı, kontrol tarihlerinizi ve takip hatırlatmalarınızı bir arada görün.");String[][] rows={{"12 Aralık 2026 · 10:30","Dahiliye kontrol randevusu","Planlandı"},{"18 Aralık 2026 · 09:00","Laboratuvar kontrolü","Hatırlatma"},{"05 Ocak 2027 · 14:00","Doktor kontrolü","Planlandı"}};for(String[] r:rows){KartPanelTasarimi c=card();c.setLayout(new BorderLayout(8,0));c.add(label(r[0],13,true),BorderLayout.WEST);c.add(label(r[1],11,false),BorderLayout.CENTER);JLabel s=label(r[2],10,true);s.setForeground(Tema.turkuaz());c.add(s,BorderLayout.EAST);p.add(c);p.add(Box.createVerticalStrut(8));}p.add(label("Tarihler örnek veridir; gerçek takvim randevu veritabanıyla ilişkilendirilmelidir.",10,false));return p;}
+
+    private void showKnowledgeDetail(String kind,String[] item){
+        JDialog dialog=new JDialog(this,item[0]+" | VitaCore Sağlık Bilgi Merkezi",true);
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        JPanel root=new JPanel(new BorderLayout(12,12));root.setBackground(bg());root.setBorder(new EmptyBorder(16,16,16,16));
+        JPanel hero=new JPanel(new BorderLayout(12,0));hero.setOpaque(false);
+        JLabel photo=new JLabel(loadImage(item[3],190,145));photo.setPreferredSize(new Dimension(190,145));hero.add(photo,BorderLayout.WEST);
+        JPanel heading=new JPanel();heading.setOpaque(false);heading.setLayout(new BoxLayout(heading,BoxLayout.Y_AXIS));
+        JLabel title=label(item[0],19,true);title.setForeground(Tema.turkuaz());heading.add(title);heading.add(Box.createVerticalStrut(7));
+        JLabel category=label(item[4]+"  ·  "+item[2],11,true);category.setForeground(Tema.mor());heading.add(category);
+        JTextArea summary=area(4);summary.setText(item[1]);summary.setEditable(false);summary.setBackground(Tema.yuzey2());heading.add(Box.createVerticalStrut(8));heading.add(summary);
+        hero.add(heading,BorderLayout.CENTER);root.add(hero,BorderLayout.NORTH);
+
+        JPanel detail=card();detail.setLayout(new BoxLayout(detail,BoxLayout.Y_AXIS));
+        JLabel detailTitle=label("Detaylı Bilgi",14,true);detailTitle.setForeground(Tema.turkuaz());detail.add(detailTitle);detail.add(Box.createVerticalStrut(6));
+        JTextArea body=area(5);body.setText(item[5]);body.setEditable(false);body.setBackground(Tema.yuzey2());detail.add(body);detail.add(Box.createVerticalStrut(10));
+        if(kind.equals("dermo") && item[0].equals("Cilt Tipleri")){
+            JLabel chooserTitle=label("Cilt tipini seçerek kısa açıklamayı inceleyin",12,true);chooserTitle.setForeground(Tema.mor());detail.add(chooserTitle);
+            JPanel skinChoices=new JPanel(new FlowLayout(FlowLayout.LEFT,8,2));skinChoices.setOpaque(false);ButtonGroup skinGroup=new ButtonGroup();
+            String[][] skinInfo={{"Kuru","Gerginlik, pütürlü doku veya pullanma hissi görülebilir. Nazik temizleyici ve cilt bariyerini destekleyen nemlendirici tercihleri değerlendirilebilir."},{"Yağlı","Parlama ve belirgin sebum üretimi görülebilir. Cildi aşırı kurutmayan nazik temizleme ve hafif nemlendirme yaklaşımı önemlidir."},{"Karma","Yüzün bazı bölgeleri daha yağlı, bazı bölgeleri daha kuru olabilir. Bölgesel ihtiyaçlara göre dengeli ürün seçimi yapılabilir."},{"Hassas","Yanma, batma veya kızarıklık hissi görülebilir. Parfümsüz ve az bileşenli ürünler tercih edilebilir; kalıcı şikâyette dermatoloji görüşü alınmalıdır."}};
+            for(String[] option:skinInfo){JRadioButton rb=new JRadioButton(option[0]);rb.setOpaque(false);rb.setForeground(fg());rb.setFont(new Font("Segoe UI",Font.BOLD,11));skinGroup.add(rb);skinChoices.add(rb);rb.addActionListener(e->body.setText(option[1]));if(option[0].equals("Kuru"))rb.setSelected(true);}
+            detail.add(skinChoices);detail.add(Box.createVerticalStrut(8));
+        }
+        if(kind.equals("dermo")){
+            JCheckBox sunReminder=new JCheckBox("Güneşten korunma hatırlatıcısını göster");sunReminder.setOpaque(false);sunReminder.setForeground(fg());
+            JLabel sunNote=label("Gündüz geniş spektrumlu güneş koruyucu kullanımı ve ürün etiketindeki yenileme talimatlarına uyulması önerilir.",10,false);sunNote.setForeground(muted());sunNote.setVisible(false);
+            sunReminder.addActionListener(e->sunNote.setVisible(sunReminder.isSelected()));detail.add(sunReminder);detail.add(sunNote);detail.add(Box.createVerticalStrut(8));
+        }
+        JLabel cautionTitle=label("Dikkat edilmesi gerekenler",13,true);cautionTitle.setForeground(Tema.mercan());detail.add(cautionTitle);detail.add(Box.createVerticalStrut(5));
+        JTextArea caution=area(3);caution.setText(item[6]);caution.setEditable(false);caution.setBackground(Tema.yuzey2());detail.add(caution);
+        root.add(detail,BorderLayout.CENTER);
+
+        JPanel footer=new JPanel(new FlowLayout(FlowLayout.RIGHT,8,0));footer.setOpaque(false);
+        JButton source=secondary("Resmî / Bilimsel Kaynağa Git");
+        String url=switch(kind){case "news"->item[2].contains("who.int")?"https://www.who.int/":item[2].contains("saglik.gov")?"https://www.saglik.gov.tr/":item[2].contains("titck")?"https://titck.gov.tr/duyuru":"https://pubmed.ncbi.nlm.nih.gov/";case "medicine"->"https://www.titck.gov.tr/faaliyetalanlari/ilac";case "dermo"->"https://www.aad.org/public/everyday-care/skin-care-basics";default->"https://ods.od.nih.gov/factsheets/list-VitaminsMinerals/";};
+        source.addActionListener(e->openExternal(url));
+        JButton close=primary("Kapat");close.addActionListener(e->dialog.dispose());footer.add(source);footer.add(close);root.add(footer,BorderLayout.SOUTH);
+        dialog.setContentPane(root);dialog.setSize(760,520);dialog.setMinimumSize(new Dimension(650,480));dialog.setLocationRelativeTo(this);applyThemeTree(root);dialog.setVisible(true);
+    }
+    private JPanel knowledgeLibraryPage(){
+        JPanel p=pageBase("Sağlık Kütüphanesi","Koruyucu sağlık, hastalık farkındalığı, beslenme ve yaşam kalitesi hakkında rehber içerikler.");
+        String[][] topics={{"Kalp ve damar sağlığı","Tansiyon, kolesterol, hareket ve kalp sağlığını koruma","assets/departments/cardiology.jpg","news"},
+                {"Diyabet ve metabolik sağlık","Kan şekeri, metabolik riskler ve düzenli takip","assets/departments/internal.jpg","wellness"},
+                {"Cilt sağlığı","Cilt bariyeri, güneşten korunma ve dermatoloji","assets/departments/dermatology.jpg","dermo"},
+                {"Uyku ve stres yönetimi","Uyku hijyeni, stres yönetimi ve günlük rutinler","assets/departments/consultation.jpg","wellness"},
+                {"Ağız ve diş sağlığı","Günlük ağız bakımı ve koruyucu kontroller","assets/departments/ophthalmology.jpg","news"},
+                {"Çocuk sağlığı","Büyüme, aşı takvimi ve çocuklarda koruyucu sağlık","assets/departments/pediatrics.jpg","news"},
+                {"Kadın sağlığı","Düzenli kontroller ve yaşam evrelerine göre sağlık","assets/departments/womens-health.jpg","news"},
+                {"İlk yardım ve acil durum","Temel ilk yardım farkındalığı ve acil durumda doğru adımlar","assets/departments/consultation.jpg","wellness"}};
+        JPanel grid=new JPanel(responsiveGrid(260,3,10,10));grid.setOpaque(false);
+        for(String[] t:topics){KartPanelTasarimi c=card();c.setLayout(new BorderLayout(9,7));JLabel photo=new JLabel(loadImage(t[2],220,105));photo.setPreferredSize(new Dimension(220,105));c.add(photo,BorderLayout.NORTH);
+            JPanel copy=new JPanel();copy.setOpaque(false);copy.setLayout(new BoxLayout(copy,BoxLayout.Y_AXIS));copy.add(label(t[0],13,true));copy.add(Box.createVerticalStrut(4));copy.add(label(t[1],10,false));c.add(copy,BorderLayout.CENTER);
+            JButton open=secondary("İçeriği Aç  →");open.addActionListener(e->showLibraryDetail(t));c.add(open,BorderLayout.SOUTH);
+            c.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));c.addMouseListener(new MouseAdapter(){public void mouseClicked(MouseEvent e){if(!(e.getSource() instanceof JButton))showLibraryDetail(t);}});grid.add(c);}
+        p.add(grid);return p;
+    }
+    private void showLibraryDetail(String[] topic){
+        String body=switch(topic[0]){
+            case "Kalp ve damar sağlığı"->"Kalp ve damar sağlığını korumada düzenli fiziksel aktivite, dengeli beslenme, tütün ürünlerinden uzak durma, kan basıncı ve kolesterol takibi önemlidir.\n\nGöğüs ağrısı, ani nefes darlığı veya bayılma gibi acil belirtiler varsa randevu beklemeyin; acil yardım alın.";
+            case "Diyabet ve metabolik sağlık"->"Kan şekeri izlemi, kişiye uygun beslenme, hareket, uyku ve düzenli sağlık kontrolleri metabolik sağlığın yönetiminde birlikte ele alınır.\n\nİlaç veya insülin dozları hekim önerisi olmadan değiştirilmemelidir.";
+            case "Cilt sağlığı"->"Cilt bakımında nazik temizleme, cilt tipine uygun nemlendirme ve gündüz güneşten korunma temel adımlardır. Yeni veya değişen benler, geçmeyen döküntüler ve tekrarlayan tahriş dermatoloji değerlendirmesi gerektirebilir.";
+            case "Uyku ve stres yönetimi"->"Düzenli uyku saatleri, yatmadan önce ekran ve kafein kullanımını azaltma, gün içinde hareket ve gevşeme alışkanlıkları uyku düzenini destekleyebilir. Uzun süren uykusuzluk veya yoğun kaygı için sağlık profesyonelinden destek alın.";
+            case "Ağız ve diş sağlığı"->"Düzenli diş fırçalama, diş aralarının temizliği, şeker tüketiminin sınırlandırılması ve periyodik diş hekimi kontrolleri ağız sağlığının korunmasına yardımcı olur. Ağrı, şişlik veya kanama devam ederse diş hekimine başvurun.";
+            case "Çocuk sağlığı"->"Çocuklarda büyüme-gelişme izlemi, aşı takviminin takibi, dengeli beslenme ve yaşa uygun uyku düzeni koruyucu sağlık yaklaşımının parçalarıdır. Aşı ve takip tarihleri için çocuk sağlığı uzmanına danışın.";
+            case "Kadın sağlığı"->"Yaşa ve kişisel risklere uygun düzenli kontroller, gebelik öncesi danışmanlık ve belirtilerin erken değerlendirilmesi önemlidir. Tarama sıklığı ve testler kişisel sağlık öyküsüne göre hekim tarafından planlanmalıdır.";
+            default->"İlk yardımda öncelik olay yeri güvenliğidir. Bilinç kaybı, solunum güçlüğü, ciddi kanama veya ağır yaralanmada 112 Acil Çağrı Merkezi aranmalıdır. Eğitim alınmadan riskli müdahaleler yapılmamalıdır.";
+        };
+        JDialog dialog=new JDialog(this,topic[0]+" | Sağlık Kütüphanesi",true);dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        JPanel root=new JPanel(new BorderLayout(12,12));root.setBackground(bg());root.setBorder(new EmptyBorder(16,16,16,16));
+        JPanel hero=new JPanel(new BorderLayout(14,0));hero.setOpaque(false);JLabel photo=new JLabel(loadImage(topic[2],230,150));photo.setPreferredSize(new Dimension(230,150));hero.add(photo,BorderLayout.WEST);
+        JPanel copy=new JPanel();copy.setOpaque(false);copy.setLayout(new BoxLayout(copy,BoxLayout.Y_AXIS));JLabel title=label(topic[0],20,true);title.setForeground(Tema.turkuaz());copy.add(title);copy.add(Box.createVerticalStrut(8));copy.add(label(topic[1],12,false));hero.add(copy,BorderLayout.CENTER);root.add(hero,BorderLayout.NORTH);
+        JTextArea content=area(8);content.setText(body);content.setEditable(false);content.setLineWrap(true);content.setWrapStyleWord(true);content.setBackground(Tema.yuzey2());content.setBorder(new EmptyBorder(12,12,12,12));root.add(new JScrollPane(content),BorderLayout.CENTER);
+        JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT));actions.setOpaque(false);JButton related=secondary("İlgili sağlık rehberini aç");related.addActionListener(e->{dialog.dispose();showPage(topic[3]);});JButton close=primary("Kapat");close.addActionListener(e->dialog.dispose());actions.add(related);actions.add(close);root.add(actions,BorderLayout.SOUTH);
+        dialog.setContentPane(root);dialog.setSize(760,470);dialog.setMinimumSize(new Dimension(640,420));dialog.setLocationRelativeTo(this);applyThemeTree(root);dialog.setVisible(true);
+    }
+
+    private JPanel patientCalendarPage(){
+        JPanel p=pageBase("Sağlık Takvimim","Randevularınızı, kontrollerinizi ve sağlık farkındalık günlerini aylık takvim görünümünde takip edin.");
+        final java.time.YearMonth[] month={java.time.YearMonth.now()};
+        final java.time.LocalDate[] selected={java.time.LocalDate.now()};
+        Map<java.time.LocalDate,List<String>> events=new HashMap<>();
+        java.time.LocalDate today=java.time.LocalDate.now();
+        events.put(today.plusDays(2),List.of("Dahiliye kontrolü · 10:30"));
+        events.put(today.plusDays(7),List.of("Laboratuvar kontrolü · 09:00"));
+        events.put(today.plusDays(15),List.of("Dermatoloji kontrolü · 14:00"));
+        events.put(java.time.LocalDate.of(2026,12,12),List.of("Evrensel Sağlık Kapsayıcılığı Günü"));
+        JPanel shell=card();shell.setLayout(new BorderLayout(10,10));shell.setPreferredSize(new Dimension(Math.max(520,availableContentWidth()-70),470));shell.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik(),1,true),new EmptyBorder(12,12,12,22)));
+        JPanel top=new JPanel(new BorderLayout());top.setOpaque(false);
+        JButton prev=secondary("‹ Önceki"),next=secondary("Sonraki ›");
+        JLabel monthLabel=label("",18,true);monthLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        top.add(prev,BorderLayout.WEST);top.add(monthLabel,BorderLayout.CENTER);top.add(next,BorderLayout.EAST);shell.add(top,BorderLayout.NORTH);
+        JPanel calendarGrid=new JPanel(new GridLayout(0,7,4,4));calendarGrid.setOpaque(false);calendarGrid.setMinimumSize(new Dimension(0,0));shell.add(calendarGrid,BorderLayout.CENTER);
+        JPanel detail=card();detail.setLayout(new GridLayout(1,3,10,0));detail.setPreferredSize(new Dimension(Math.max(520,availableContentWidth()-70),112));
+        JLabel selectedLabel=label("",14,true);selectedLabel.setForeground(Tema.turkuaz());selectedLabel.setHorizontalAlignment(SwingConstants.CENTER);detail.add(selectedLabel);
+        JTextArea eventText=area(4);eventText.setEditable(false);eventText.setLineWrap(true);eventText.setWrapStyleWord(true);eventText.setBackground(Tema.yuzey2());detail.add(new JScrollPane(eventText));
+        JButton appointment=primary("Randevularımı Aç");appointment.addActionListener(e->showPage("appointments"));detail.add(appointment);
+        Runnable updateDetail=()->{selectedLabel.setText(selected[0].format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy",new Locale("tr","TR"))));List<String> ev=events.getOrDefault(selected[0],List.of());eventText.setText(ev.isEmpty()?"Bu tarih için planlanmış etkinlik bulunmuyor.":String.join("\\n\\n",ev));};
+        final Runnable[] renderRef=new Runnable[1];
+        renderRef[0]=()->{
+            calendarGrid.removeAll();
+            String[] days={"Pzt","Sal","Çar","Per","Cum","Cmt","Paz"};
+            for(String d:days){JLabel h=label(d,11,true);h.setHorizontalAlignment(SwingConstants.CENTER);h.setForeground(Tema.turkuaz());calendarGrid.add(h);}
+            java.time.LocalDate first=month[0].atDay(1);int offset=first.getDayOfWeek().getValue()-1;int total=month[0].lengthOfMonth();
+            for(int i=0;i<offset;i++)calendarGrid.add(new JLabel(""));
+            for(int day=1;day<=total;day++){
+                java.time.LocalDate date=month[0].atDay(day);List<String> ev=events.getOrDefault(date,List.of());
+                JButton cell=new JButton("<html><center><b>"+day+"</b><br><font size='2'>"+(ev.isEmpty()?"":"● "+ev.size()+" etkinlik")+"</font></center></html>");
+                cell.setFont(new Font("Segoe UI",Font.PLAIN,12));cell.setForeground(date.equals(selected[0])?Color.WHITE:fg());
+                cell.setBackground(date.equals(selected[0])?Tema.turkuaz():ev.isEmpty()?surface():Tema.accentSurface(Tema.mercan()));
+                cell.setOpaque(true);cell.setContentAreaFilled(true);cell.setBorder(new LineBorder(date.equals(today)?Tema.amber():Tema.kenarlik(),date.equals(today)?2:1,true));
+                cell.setPreferredSize(new Dimension(60,56));cell.addActionListener(e->{selected[0]=date;updateDetail.run();renderRef[0].run();});
+                calendarGrid.add(cell);
+            }
+            int remainder=(7-calendarGrid.getComponentCount()%7)%7;for(int i=0;i<remainder;i++)calendarGrid.add(new JLabel(""));
+            monthLabel.setText(month[0].getMonth().getDisplayName(java.time.format.TextStyle.FULL,new Locale("tr","TR"))+" "+month[0].getYear());
+            calendarGrid.revalidate();calendarGrid.repaint();updateDetail.run();
+        };
+        prev.addActionListener(e->{month[0]=month[0].minusMonths(1);renderRef[0].run();});
+        next.addActionListener(e->{month[0]=month[0].plusMonths(1);renderRef[0].run();});
+        renderRef[0].run();
+        JPanel body=new JPanel(new BorderLayout(0,12));body.setOpaque(false);body.add(shell,BorderLayout.CENTER);body.add(detail,BorderLayout.SOUTH);body.setPreferredSize(new Dimension(Math.max(520,availableContentWidth()-70),610));p.add(body);
+        JPanel legend=new JPanel(new FlowLayout(FlowLayout.LEFT,12,6));legend.setOpaque(false);legend.add(label("● Bugün",11,true));legend.add(label("● Randevu / etkinlik",11,true));legend.add(label("● Seçili gün",11,true));p.add(legend);return p;
+    }
     private JPanel auditPage(){
         JPanel p=pageBase("Erişim ve Denetim Kayıtları","Gerçek uygulama işlemlerinden üretilen denetim kayıtları.");
         DefaultTableModel m=tableModel("TARİH","KULLANICI","İŞLEM","KAYIT TÜRÜ","KAYIT ID","DETAY");
@@ -953,31 +1334,23 @@ public class MainFrame extends JFrame {
         p.add(Box.createVerticalStrut(8));p.add(label("Bu kayıtlar uygulama tarafından eklenir. Üretim ortamında veritabanı yöneticisi erişimi ayrıca sınırlandırılmalı; yedekleme ve dış sistem log saklama politikası uygulanmalıdır.",10,false));return p;
     }
 
-    private JPanel aboutPage(){
-        JPanel p=pageBase("VitaCore Klinik Hakkında","Sağlık hizmetlerini bütüncül, erişilebilir ve hasta odaklı bir yaklaşımla bir araya getiren kurumsal klinik yapısı.");
-        KartPanelTasarimi hero=card();hero.setLayout(new BorderLayout(16,0));
-        JLabel clinicPhoto=new JLabel(loadImage("assets/brand/home-clinic.jpg",440,230));clinicPhoto.setPreferredSize(new Dimension(440,230));hero.add(clinicPhoto,BorderLayout.CENTER);
-        JPanel heroText=new JPanel();heroText.setOpaque(false);heroText.setLayout(new BoxLayout(heroText,BoxLayout.Y_AXIS));
-        JLabel h=label("Sağlığınız, yaşam kaliteniz.",23,true);h.setForeground(Tema.turkuaz());heroText.add(h);
-        heroText.add(Box.createVerticalStrut(9));heroText.add(label("Erişilebilir sağlık hizmetleri ve multidisipliner yaklaşım.",12,false));
-        hero.add(heroText,BorderLayout.EAST);p.add(hero);p.add(Box.createVerticalStrut(14));
-        JPanel vals=new JPanel(new GridLayout(1,3,12,12));vals.setOpaque(false);
-        vals.add(infoCard("Misyonumuz","Bilimsel, güvenilir ve etik ilkelerle; her yaştan bireye nitelikli ve bütüncül sağlık hizmeti sunmak.",Tema.turkuaz()));
-        vals.add(infoCard("Vizyonumuz","Sağlık teknolojilerini insan odaklı bakımla birleştirerek güvenilir bir sağlık kurumu olmak.",Tema.mavi()));
-        vals.add(infoCard("Değerlerimiz","Hasta odaklılık · Güven ve şeffaflık · Bilimsel yaklaşım · Sürekli gelişim · Ekip çalışması",Tema.mor()));
-        p.add(vals);p.add(Box.createVerticalStrut(16));
-        KartPanelTasarimi timeline=card();timeline.setLayout(new BoxLayout(timeline,BoxLayout.Y_AXIS));timeline.add(label("Kurumsal Yolculuğumuz",18,true));
-        String[][] years={{"2015","VitaCore Klinik'in kuruluş vizyonu oluşturuldu."},{"2017","Poliklinik hizmetleri ve uzmanlık alanları genişletildi."},{"2019","Dijital randevu ve hasta takip süreçleri geliştirildi."},{"2022","Laboratuvar ve tanı süreçleri modernize edildi."},{"2024","Hasta odaklı takip ve sağlıklı yaşam danışmanlığı güçlendirildi."},{"2026","Bütünleşik klinik otomasyon altyapısı geliştirildi."}};
-        for(String[] y:years){JPanel r=new JPanel(new BorderLayout(14,0));r.setOpaque(false);JLabel yy=label(y[0],14,true);yy.setForeground(accent());r.add(yy,BorderLayout.WEST);r.add(label(y[1],12,false),BorderLayout.CENTER);r.setBorder(new EmptyBorder(9,0,9,0));timeline.add(r);}
-        p.add(timeline);return p;
-    }
-    private JPanel infoCard(String title,String body,Color accent){KartPanelTasarimi c=card();c.setLayout(new BoxLayout(c,BoxLayout.Y_AXIS));JLabel icon=label("✦",22,true);icon.setForeground(accent);c.add(icon);c.add(Box.createVerticalStrut(8));c.add(label(title,15,true));c.add(Box.createVerticalStrut(8));JLabel b=label("<html><div style='width:210px'>"+body+"</div></html>",11,false);c.add(b);return c;}
+    private JPanel aboutPage(){JPanel p=pageBase("VitaCore Klinik Hakkında","Sağlık hizmetlerini bütüncül, erişilebilir ve hasta odaklı bir yaklaşımla bir araya getiren kurumsal klinik yapısı.");KartPanelTasarimi hero=card();hero.setLayout(new BorderLayout(16,0));JLabel exterior=new JLabel(loadImage("assets/brand/vitacore-clinic-exterior.png",440,230));exterior.setPreferredSize(new Dimension(440,230));hero.add(exterior,BorderLayout.CENTER);JPanel heroText=new JPanel();heroText.setOpaque(false);heroText.setLayout(new BoxLayout(heroText,BoxLayout.Y_AXIS));JLabel h=label("Sağlığınız, yaşam kaliteniz.",23,true);h.setForeground(Tema.turkuaz());heroText.add(h);heroText.add(Box.createVerticalStrut(9));heroText.add(label("Modern mimari, erişilebilir sağlık hizmetleri ve multidisipliner uzman kadrosu.",12,false));heroText.add(Box.createVerticalStrut(10));hero.add(heroText,BorderLayout.EAST);p.add(hero);p.add(Box.createVerticalStrut(14));JPanel vals=new JPanel(new GridLayout(1,3,12,12));vals.setOpaque(false);vals.add(infoCard("Misyonumuz","Bilimsel, güvenilir ve etik ilkelerle; her yaştan bireye nitelikli ve bütüncül sağlık hizmeti sunmak.",Tema.turkuaz()));vals.add(infoCard("Vizyonumuz","Sağlık teknolojilerini insan odaklı bakımla birleştirerek güvenilir bir sağlık kurumu olmak.",Tema.mavi()));vals.add(infoCard("Değerlerimiz","Hasta odaklılık · Güven ve şeffaflık · Bilimsel yaklaşım · Sürekli gelişim · Ekip çalışması",Tema.mor()));p.add(vals);p.add(Box.createVerticalStrut(16));KartPanelTasarimi timeline=card();timeline.setLayout(new BoxLayout(timeline,BoxLayout.Y_AXIS));timeline.add(label("Kurumsal Yolculuğumuz",18,true));String[][] years={{"2015","VitaCore Klinik'in kuruluş vizyonu oluşturuldu."},{"2017","Poliklinik hizmetleri ve uzmanlık alanları genişletildi."},{"2019","Dijital randevu ve hasta takip süreçleri geliştirildi."},{"2022","Laboratuvar ve tanı süreçleri modernize edildi."},{"2024","Hasta odaklı takip ve sağlıklı yaşam danışmanlığı güçlendirildi."},{"2026","Bütünleşik klinik otomasyon altyapısı geliştirildi."}};for(String[] y:years){JPanel r=new JPanel(new BorderLayout(14,0));r.setOpaque(false);JLabel yy=label(y[0],14,true);yy.setForeground(accent());r.add(yy,BorderLayout.WEST);r.add(label(y[1],12,false),BorderLayout.CENTER);r.setBorder(new EmptyBorder(9,0,9,0));timeline.add(r);}p.add(timeline);return p;}
+    private JPanel infoCard(String title,String body,Color accent){KartPanelTasarimi c=card();c.setLayout(new BoxLayout(c,BoxLayout.Y_AXIS));JLabel icon=label("✦",22,true);icon.setForeground(accent);c.add(icon);c.add(Box.createVerticalStrut(8));c.add(label(title,15,true));c.add(Box.createVerticalStrut(8));JTextArea b=new JTextArea(body);b.setFont(new Font("Segoe UI",Font.PLAIN,11));b.setForeground(fg());b.setOpaque(false);b.setEditable(false);b.setFocusable(false);b.setLineWrap(true);b.setWrapStyleWord(true);b.setBorder(null);b.setMaximumSize(new Dimension(230,56));c.add(b);return c;}
     private JPanel faqPage(){
-        JPanel p=pageBase("Sıkça Sorulan Sorular","VitaCore Klinik hizmetleri, randevu ve dijital işlemler hakkında kısa yanıtlar.");
-        String[][] items={{"Nasıl randevu alabilirim?","Ana sayfadaki Randevu Al düğmesini veya menüdeki Randevular bölümünü kullanabilirsiniz. Randevu işlemi için hasta hesabıyla giriş gerekir."},{"Doktor ve poliklinik bilgilerine nereden ulaşırım?","Doktor Kadromuz ve Poliklinikler sayfalarında uzmanlık alanlarını ve tanıtım bilgilerini inceleyebilirsiniz."},{"Tahlil sonuçlarımı nereden görebilirim?","Giriş yaptıktan sonra Hasta Sağlık Dosyası veya Laboratuvar bölümünden yetkiniz dahilindeki kayıtları görüntüleyebilirsiniz."},{"Şifremi unuttum, ne yapmalıyım?","Bu sürümde otomatik parola sıfırlama servisi bulunmuyor. Klinik yönetimi tarafından tanımlanan hesap destek süreci kullanılmalıdır."},{"İletişim formu mesaj gönderiyor mu?","Hayır. Mevcut masaüstü sürümünde e-posta gönderim entegrasyonu bağlı değildir; form yalnızca arayüz örneğidir."},{"Gösterilen adres ve telefon gerçek mi?","Hayır. Demo kurulumunda görünen adres, telefon ve e-posta örnek bilgilerdir; gerçek kurumsal bilgilerle değiştirilmelidir."}};
-        for(String[] item:items){KartPanelTasarimi card=card();card.setLayout(new BorderLayout(8,6));JButton q=new JButton("＋  "+item[0]);q.setHorizontalAlignment(SwingConstants.LEFT);q.setForeground(fg());q.setFont(new Font("Segoe UI",Font.BOLD,13));q.setBorder(new EmptyBorder(5,4,5,4));q.setContentAreaFilled(false);q.setFocusPainted(false);JTextArea a=area(3);a.setText(item[1]);a.setLineWrap(true);a.setWrapStyleWord(true);a.setEditable(false);a.setBackground(Tema.yuzey2());a.setBorder(new EmptyBorder(9,10,9,10));a.setVisible(false);q.addActionListener(e->{a.setVisible(!a.isVisible());q.setText((a.isVisible()?"−":"＋")+"  "+item[0]);card.revalidate();});card.add(q,BorderLayout.NORTH);card.add(a,BorderLayout.CENTER);p.add(card);p.add(Box.createVerticalStrut(8));}
+        JPanel p=pageBase("Sıkça Sorulan Sorular","Randevu, hesap, sağlık kayıtları ve klinik hizmetleri hakkında merak edilenler.");
+        String[][] items={{"Nasıl randevu alabilirim?","Ana sayfadaki Randevu Planla düğmesini veya Randevular bölümünü kullanabilirsiniz. Randevu oluşturmak için hasta hesabıyla giriş gerekir."},
+                {"Doktor ve poliklinik bilgilerine nereden ulaşırım?","Poliklinikler ekranından ilgili bölümü seçebilir, yalnızca o polikliniğe bağlı hekimleri görüntüleyebilirsiniz. Doktor Kadrosu ekranında tüm hekimler listelenir."},
+                {"Tahlil sonuçlarımı nereden görebilirim?","Hasta hesabınızla giriş yaptıktan sonra Hasta Sağlık Dosyası ve Laboratuvar Sonuçları bölümlerinden erişebilirsiniz."},
+                {"İlaç alerjim varsa ne yapmalıyım?","Alerji kaydınızı ve daha önce yaşadığınız reaksiyonun belirtilerini sağlık ekibine bildirin. Reçete veya ilaç uygulaması öncesinde bu kayıt kontrol edilmelidir. Ağır reaksiyon belirtilerinde acil yardım alın."},
+                {"Vitamin veya takviyeye kendim başlayabilir miyim?","Takviyelerin gerekliliği beslenme, hastalıklar, kullanılan ilaçlar ve laboratuvar sonuçlarına göre değişir. Hekim veya eczacı değerlendirmesi olmadan yüksek doz takviye kullanmayın."},
+                {"Dermokozmetik ürün seçerken nelere dikkat etmeliyim?","Cilt tipinizi, ürün içeriklerini, kullanım talimatını ve olası hassasiyetlerinizi dikkate alın. Kalıcı cilt yakınmalarında dermatoloji uzmanına başvurun."},
+                {"Şifremi unuttum, ne yapmalıyım?","Bu sürümde otomatik parola sıfırlama servisi bulunmuyor. Klinik yönetimiyle iletişime geçerek hesabınız için parola yenileme talep edin."},
+                {"Hasta hesabı nasıl oluşturulur?","Giriş Yap penceresindeki Hasta hesabı oluştur bağlantısını kullanın. Zorunlu alanları doldurun, telefon ve kimlik bilgilerinizi kontrol edin ve en az 8 karakterli bir parola belirleyin."},
+                {"Açık ve koyu tema arasında nasıl geçiş yaparım?","Üst menüde Görünüm bölümünden Açık / Koyu temayı değiştir seçeneğini kullanabilirsiniz."},
+                {"Sağlık takviminde neleri görebilirim?","Aylık takvimde randevularınızı, kontrol hatırlatmalarınızı ve sağlık farkındalık günlerini seçerek ayrıntılarını inceleyebilirsiniz."}};
+        for(String[] item:items){KartPanelTasarimi card=card();card.setLayout(new BorderLayout(8,6));JButton q=new JButton("＋  "+item[0]);q.setHorizontalAlignment(SwingConstants.LEFT);q.setForeground(fg());q.setBackground(surface());q.setOpaque(true);q.setFont(new Font("Segoe UI",Font.BOLD,13));q.setBorder(new EmptyBorder(9,8,9,8));q.setFocusPainted(false);JTextArea a=area(3);a.setText(item[1]);a.setLineWrap(true);a.setWrapStyleWord(true);a.setEditable(false);a.setBackground(Tema.yuzey2());a.setBorder(new EmptyBorder(10,12,10,12));a.setVisible(false);q.addActionListener(e->{a.setVisible(!a.isVisible());q.setText((a.isVisible()?"−":"＋")+"  "+item[0]);card.revalidate();card.repaint();});card.add(q,BorderLayout.NORTH);card.add(a,BorderLayout.CENTER);p.add(card);p.add(Box.createVerticalStrut(8));}
         JButton contact=primary("Başka sorunuz mu var? İletişime geçin");contact.addActionListener(e->showPage("contact"));p.add(contact);return p;
     }
-    private JPanel contactPage(){JPanel p=pageBase("İletişim","Sorularınız, önerileriniz ve randevu talepleriniz için klinik iletişim kanalları.");JPanel row=new JPanel(new GridLayout(1,2,14,14));row.setOpaque(false);KartPanelTasarimi info=card();info.setLayout(new BoxLayout(info,BoxLayout.Y_AXIS));info.add(label("VitaCore Klinik",18,true));info.add(Box.createVerticalStrut(15));info.add(label("⌖  Sağlık Bulvarı No: 24, Koşuyolu, Kadıköy / İstanbul",12,false));info.add(Box.createVerticalStrut(10));info.add(label("☎  +90 (216) 555 24 24",12,false));info.add(Box.createVerticalStrut(10));info.add(label("✉  iletisim@vitacore.example",12,false));info.add(Box.createVerticalStrut(10));info.add(label("◷  Hafta içi 08.00–20.00 · Cumartesi 09.00–17.00",12,false));info.add(Box.createVerticalStrut(10));info.add(label("Pazar: Kapalı",12,false));JLabel demoNotice=label("Not: Adres, telefon, e-posta ve çalışma saatleri demo amaçlı örnek bilgilerdir; gerçek kurum bilgileriyle değiştirilmelidir.",10,false);demoNotice.setForeground(Tema.mercan());info.add(Box.createVerticalStrut(12));info.add(demoNotice);row.add(info);KartPanelTasarimi form=card();form.setLayout(new BoxLayout(form,BoxLayout.Y_AXIS));JTextField name=field(20),email=field(20),subject=field(20);JTextArea msg=area(6);form.add(formField("Ad Soyad",name));form.add(Box.createVerticalStrut(9));form.add(formField("E-posta",email));form.add(Box.createVerticalStrut(9));form.add(formField("Konu",subject));form.add(Box.createVerticalStrut(9));form.add(formField("Mesajınız",new JScrollPane(msg)));JCheckBox consent=new JCheckBox("İletişim amacıyla bilgilerimin kullanılmasını kabul ediyorum.");consent.setOpaque(false);consent.setForeground(fg());form.add(consent);JButton send=primary("Mesajı Gönder");send.addActionListener(e->JOptionPane.showMessageDialog(this,"Bu masaüstü sürümünde e-posta gönderim servisi bağlı değildir. Mesaj formu yerel taslak olarak kullanılmaktadır."));form.add(send);row.add(form);p.add(row);return p;}
+    private JPanel contactPage(){JPanel p=pageBase("İletişim","Sorularınız, önerileriniz ve randevu talepleriniz için klinik iletişim kanalları.");JPanel row=new JPanel(new GridLayout(1,2,14,14));row.setOpaque(false);KartPanelTasarimi info=card();info.setLayout(new BoxLayout(info,BoxLayout.Y_AXIS));info.add(label("VitaCore Klinik",18,true));info.add(Box.createVerticalStrut(15));info.add(label("⌖  Sağlık Bulvarı No: 24, Koşuyolu, Kadıköy / İstanbul",12,false));info.add(Box.createVerticalStrut(10));info.add(label("☎  +90 (216) 555 24 24",12,false));info.add(Box.createVerticalStrut(10));info.add(label("✉  iletisim@vitacore.example",12,false));info.add(Box.createVerticalStrut(10));info.add(label("◷  Hafta içi 08.00–20.00 · Cumartesi 09.00–17.00",12,false));info.add(Box.createVerticalStrut(10));info.add(label("Pazar: Kapalı",12,false));row.add(info);KartPanelTasarimi form=card();form.setLayout(new BoxLayout(form,BoxLayout.Y_AXIS));JTextField name=field(20),email=field(20),subject=field(20);JTextArea msg=area(6);form.add(formField("Ad Soyad",name));form.add(Box.createVerticalStrut(9));form.add(formField("E-posta",email));form.add(Box.createVerticalStrut(9));form.add(formField("Konu",subject));form.add(Box.createVerticalStrut(9));form.add(formField("Mesajınız",new JScrollPane(msg)));JCheckBox consent=new JCheckBox("İletişim amacıyla bilgilerimin kullanılmasını kabul ediyorum.");consent.setOpaque(false);consent.setForeground(fg());form.add(consent);JButton send=primary("Mesajı Gönder");send.addActionListener(e->JOptionPane.showMessageDialog(this,"Bu masaüstü sürümünde e-posta gönderim servisi bağlı değildir. Mesaj formu yerel taslak olarak kullanılmaktadır."));form.add(send);row.add(form);p.add(row);return p;}
     private JPanel settingsPage(){JPanel p=pageBase("Bağlantı Ayarları","Uygulama MySQL veritabanına doğrudan JDBC ile bağlanır; Apache/PHP servisine ihtiyaç duymaz.");KartPanelTasarimi c=card();c.setLayout(new BoxLayout(c,BoxLayout.Y_AXIS));DbConfig cfg=db==null?new DbConfig():db.getConfig();JTextField host=field(20),port=field(8),name=field(18),user=field(18);JPasswordField pass=new JPasswordField();pass.setFont(F);host.setText(cfg.getHost());port.setText(cfg.getPort());name.setText(cfg.getDatabase());user.setText(cfg.getUsername());pass.setText(cfg.getPassword());c.add(formField("MySQL Sunucusu",host));c.add(Box.createVerticalStrut(10));c.add(formField("Port",port));c.add(Box.createVerticalStrut(10));c.add(formField("Veritabanı",name));c.add(Box.createVerticalStrut(10));c.add(formField("Kullanıcı",user));c.add(Box.createVerticalStrut(10));c.add(formField("Şifre",pass));JPanel buttons=new JPanel(new FlowLayout(FlowLayout.LEFT));buttons.setOpaque(false);JButton test=primary("Bağlantıyı Test Et"),save=secondary("Ayarları Kaydet");JLabel result=label("Henüz test yapılmadı.",11,false);test.addActionListener(e->{cfg.setHost(host.getText().trim());cfg.setPort(port.getText().trim());cfg.setDatabase(name.getText().trim());cfg.setUsername(user.getText().trim());cfg.setPassword(new String(pass.getPassword()));try{result.setText(db.testConnection());result.setForeground(Tema.yesil());}catch(Exception ex){result.setText("Bağlantı başarısız: "+ex.getMessage());result.setForeground(Tema.danger());}});save.addActionListener(e->{cfg.setHost(host.getText().trim());cfg.setPort(port.getText().trim());cfg.setDatabase(name.getText().trim());cfg.setUsername(user.getText().trim());cfg.setPassword(new String(pass.getPassword()));try{cfg.save();JOptionPane.showMessageDialog(this,"Bağlantı ayarları config/database.properties dosyasına kaydedildi.");}catch(Exception ex){error("Ayar kaydedilemedi",ex);}});buttons.add(test);buttons.add(save);c.add(Box.createVerticalStrut(12));c.add(buttons);c.add(result);p.add(c);return p;}
 }

@@ -20,6 +20,7 @@ public class DatabaseService {
     public String testConnection() throws SQLException { try(Connection c=connect(); Statement s=c.createStatement(); ResultSet r=s.executeQuery("SELECT DATABASE(), VERSION()")){r.next();return "Bağlantı başarılı · " + r.getString(1) + " · MySQL " + r.getString(2);} }
 
     public Oturum login(String username,String password) throws Exception {
+        if(username!=null && username.trim().equalsIgnoreCase("başhekim"))username="bashekim";
         String sql="SELECT id,kullanici_adi,sifre_hash,COALESCE(ad_soyad,kullanici_adi) ad_soyad,rol,COALESCE(aktif,1) aktif,hasta_id,doktor_id FROM kullanicilar WHERE kullanici_adi=? OR email=? OR telefon=? LIMIT 1";
         try(Connection c=connect();PreparedStatement p=c.prepareStatement(sql)){
             p.setString(1,username);p.setString(2,username);p.setString(3,username);

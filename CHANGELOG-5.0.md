@@ -12,7 +12,7 @@
 - Demo/önizleme modunda çalışma takvimi ve müsaitlik örnek veridir; gerçek vardiya, izin ve randevu çakışma altyapısı değildir.
 - Canlı modda sıra ekranındaki çağırma/tamamlandı işlemleri mevcut randevu `durum` alanını günceller.
 - Laboratuvar hasta adı maskelemesi arayüz seviyesindedir; veritabanındaki kayıt adını değiştirmez.
-- Ana paneldeki haftalık grafik demo dağılımıdır.
+- Ana paneldeki haftalık grafik hâlâ temsili dağılımdır.
 - Başhekim atamasını yönetim panelinden değiştirme, gelişmiş personel/rol yönetimi, kalıcı vardiya yönetimi, gerçek bildirim gönderimi ve PDF/Excel raporlama sonraki geliştirme işidir.
 - Dış ekran/TV üzerinden otomatik hasta çağırma entegrasyonu dahil değildir; çağrı durumu uygulama içinde gösterilir.
 

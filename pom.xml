@@ -4,7 +4,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>tr.vitacore</groupId>
     <artifactId>vitacore-klinik-desktop</artifactId>
-    <version>5.7.0</version>
+    <version>5.18.0</version>
     <name>VitaCore Klinik Desktop</name>
     <description>Java Swing ve JDBC tabanli klinik otomasyon sistemi</description>
     <properties>

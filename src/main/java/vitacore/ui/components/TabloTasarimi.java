@@ -16,7 +16,7 @@ public class TabloTasarimi extends JTable {
         setBackground(Tema.yuzey());
         setSelectionBackground(Tema.turkuazSoluk());
         setSelectionForeground(Tema.metin());
-        setRowHeight(40);
+        setRowHeight(42);
         setShowVerticalLines(false);
         setShowHorizontalLines(true);
         setIntercellSpacing(new Dimension(0, 1));
@@ -25,10 +25,11 @@ public class TabloTasarimi extends JTable {
         setAutoCreateRowSorter(true);
         setRowMargin(1);
         JTableHeader header = getTableHeader();
-        header.setFont(new Font("Segoe UI", Font.BOLD, 10));
-        header.setForeground(Tema.ikincil());
+        header.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        header.setForeground(Tema.metin());
         header.setBackground(Tema.yuzey2());
-        header.setPreferredSize(new Dimension(100, 40));
+        header.setPreferredSize(new Dimension(100, 46));
+        header.setOpaque(true);
         header.setReorderingAllowed(false);
         setDefaultRenderer(Object.class, new ThemedCellRenderer());
     }

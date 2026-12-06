@@ -14,42 +14,56 @@ public final class Tema {
     public static void koyuTema(boolean value) { dark = value; PREFS.putBoolean("darkTheme", value); applyDefaults(); }
     public static boolean koyuMu() { return dark; }
 
-    // VitaCore marka dili: lacivert + medikal mavi/turkuaz; mint, lila ve mercan yardımcı vurgular.
-    // Kampüsüm Nerede'deki ördek yeşili/yavru ağzı yalnızca küçük ikincil dokunuşlarda korunur.
-    public static Color arkaPlan() { return dark ? rgb(20, 29, 48) : rgb(242, 246, 253); }
-    public static Color yanMenu() { return dark ? rgb(17, 29, 55) : rgb(28, 47, 83); }
-    public static Color yuzey() { return dark ? rgb(31, 43, 66) : rgb(255, 255, 255); }
-    public static Color yuzey2() { return dark ? rgb(40, 55, 81) : rgb(232, 239, 250); }
-    public static Color yuzey3() { return dark ? rgb(51, 67, 94) : rgb(218, 229, 245); }
-    public static Color metin() { return dark ? rgb(241, 246, 255) : rgb(29, 43, 72); }
-    public static Color ikincil() { return dark ? rgb(184, 198, 220) : rgb(91, 108, 137); }
-    public static Color kenarlik() { return dark ? rgb(66, 83, 113) : rgb(211, 222, 239); }
-    public static Color inputBg() { return dark ? rgb(25, 37, 60) : rgb(250, 252, 255); }
+    // VitaCore marka dili: çok renkli ama yumuşak ve sofistike.
+    // Petrol/ördek yeşili ana kimlik; yavru ağzı/mercan, lila, lavanta,
+    // turkuaz, gök mavisi, amber ve pembe işlevsel vurgu renkleridir.
+    public static Color arkaPlan() { return dark ? rgb(27, 32, 47) : rgb(249, 247, 249); }
+    public static Color yanMenu() { return dark ? rgb(28, 37, 55) : rgb(239, 241, 246); }
+    public static Color yuzey() { return dark ? rgb(38, 46, 64) : rgb(255, 253, 252); }
+    public static Color yuzey2() { return dark ? rgb(49, 58, 77) : rgb(243, 239, 245); }
+    public static Color yuzey3() { return dark ? rgb(62, 69, 88) : rgb(235, 229, 239); }
+    public static Color metin() { return dark ? rgb(244, 242, 247) : rgb(48, 48, 64); }
+    public static Color ikincil() { return dark ? rgb(196, 198, 211) : rgb(105, 101, 117); }
+    public static Color kenarlik() { return dark ? rgb(79, 86, 106) : rgb(225, 218, 228); }
+    public static Color inputBg() { return dark ? rgb(31, 41, 59) : rgb(255, 253, 255); }
 
     // Canlı fakat pastel medikal vurgu seti: her modda kontrastlı metin rengi döndürür.
-    public static Color turkuaz() { return dark ? rgb(74, 213, 205) : rgb(8, 119, 126); }
-    public static Color turkuazSoluk() { return dark ? rgb(43, 91, 99) : rgb(211, 246, 242); }
-    public static Color mavi() { return dark ? rgb(126, 177, 255) : rgb(37, 91, 174); }
-    public static Color mor() { return dark ? rgb(190, 160, 255) : rgb(91, 59, 174); }
-    public static Color mercan() { return dark ? rgb(255, 160, 145) : rgb(174, 65, 61); }
-    public static Color amber() { return dark ? rgb(255, 207, 119) : rgb(139, 87, 13); }
-    public static Color yesil() { return dark ? rgb(122, 220, 177) : rgb(25, 119, 83); }
-    public static Color danger() { return dark ? rgb(255, 137, 147) : rgb(190, 57, 75); }
-    public static Color pembe() { return dark ? rgb(246, 163, 205) : rgb(157, 57, 111); }
-    public static Color camgobegi() { return dark ? rgb(105, 207, 232) : rgb(18, 112, 145); }
+    public static Color turkuaz() { return dark ? rgb(139, 207, 199) : rgb(44, 110, 105); }
+    public static Color turkuazSoluk() { return dark ? rgb(43, 77, 83) : rgb(218, 241, 239); }
+    public static Color mavi() { return dark ? rgb(157, 190, 222) : rgb(57, 100, 143); }
+    public static Color mor() { return dark ? rgb(196, 174, 218) : rgb(105, 78, 132); }
+    public static Color mercan() { return dark ? rgb(231, 166, 151) : rgb(148, 80, 66); }
+    public static Color amber() { return dark ? rgb(225, 194, 137) : rgb(130, 91, 38); }
+    public static Color yesil() { return dark ? rgb(160, 202, 166) : rgb(57, 112, 73); }
+    public static Color danger() { return dark ? rgb(231, 151, 160) : rgb(181, 91, 103); }
+    public static Color pembe() { return dark ? rgb(222, 166, 195) : rgb(138, 71, 110); }
+    public static Color camgobegi() { return dark ? rgb(145, 198, 215) : rgb(49, 105, 126); }
+    public static Color lavanta() { return dark ? rgb(181, 177, 221) : rgb(126, 121, 174); }
+    public static Color yavruAgzi() { return dark ? rgb(231, 177, 160) : rgb(190, 132, 116); }
+    public static Color mint() { return dark ? rgb(157, 207, 188) : rgb(105, 157, 139); }
+    public static Color softPembe() { return dark ? rgb(74, 55, 72) : rgb(248, 234, 239); }
+    public static Color softLila() { return dark ? rgb(63, 58, 81) : rgb(241, 235, 246); }
+    public static Color softMavi() { return dark ? rgb(48, 61, 80) : rgb(232, 239, 247); }
+    public static Color softMercan() { return dark ? rgb(78, 58, 62) : rgb(249, 237, 233); }
+    public static Color softAmber() { return dark ? rgb(75, 66, 53) : rgb(248, 242, 229); }
 
-    public static Color sidebarText() { return rgb(247, 250, 255); }
-    public static Color sidebarMuted() { return rgb(190, 207, 232); }
-    public static Color navSelected() { return dark ? rgb(47, 105, 132) : rgb(48, 119, 157); }
-    public static Color navIconSelected() { return rgb(112, 235, 220); }
-    public static Color navIconText() { return rgb(24, 56, 83); }
-    public static Color heroStart() { return dark ? rgb(38, 65, 112) : rgb(45, 91, 157); }
-    public static Color heroEnd() { return dark ? rgb(83, 69, 139) : rgb(105, 91, 190); }
-    public static Color heroAccent() { return rgb(255, 166, 151); }
-    public static Color heroSubtle() { return rgb(239, 247, 255); }
-    public static Color primaryHover() { return dark ? rgb(104, 190, 211) : rgb(36, 107, 167); }
+    public static Color sidebarText() { return dark ? rgb(247, 250, 247) : rgb(43, 53, 72); }
+    public static Color sidebarMuted() { return dark ? rgb(194, 216, 207) : rgb(94, 105, 124); }
+    public static Color navSelected() { return dark ? rgb(43, 105, 87) : rgb(218, 238, 232); }
+    // Giriş/kayıt eylemleri her iki temada da koyu, yüksek kontrastlı yüzey kullanır.
+    public static Color sidebarLoginFill() { return rgb(0, 104, 112); }
+    public static Color sidebarRegisterFill() { return rgb(91, 66, 137); }
+    public static Color sidebarLogoutFill() { return rgb(151, 57, 72); }
+    public static Color sidebarActionText() { return Color.WHITE; }
+    public static Color navIconSelected() { return dark ? rgb(244, 166, 145) : rgb(184, 111, 96); }
+    public static Color navIconText() { return rgb(36, 59, 52); }
+    public static Color heroStart() { return dark ? rgb(47, 76, 87) : rgb(77, 111, 126); }
+    public static Color heroEnd() { return dark ? rgb(83, 67, 91) : rgb(139, 111, 133); }
+    public static Color heroAccent() { return dark ? rgb(240, 193, 174) : rgb(255, 220, 199); }
+    public static Color heroSubtle() { return rgb(245, 248, 243); }
+    public static Color primaryHover() { return dark ? rgb(84, 153, 128) : rgb(42, 99, 78); }
 
-    public static Color accentSurface(Color accent) { return dark ? blend(yuzey2(), accent, 0.10f) : blend(Color.WHITE, accent, 0.12f); }
+    public static Color accentSurface(Color accent) { return blend(yuzey2(), accent, 0.08f); }
     public static Color beyaz() { return Color.WHITE; }
     public static Font normal() { return new Font("Segoe UI", Font.PLAIN, 14); }
     public static Font medium() { return new Font("Segoe UI", Font.BOLD, 13); }
@@ -73,15 +87,31 @@ public final class Tema {
         UIManager.put("ComboBox.background", surface); UIManager.put("ComboBox.foreground", fg);
         UIManager.put("ComboBox.selectionBackground", turkuazSoluk()); UIManager.put("ComboBox.selectionForeground", fg);
         UIManager.put("ComboBox.disabledBackground", soft); UIManager.put("ComboBox.disabledForeground", secondary);
+        UIManager.put("ComboBox.buttonBackground", surface); UIManager.put("ComboBox.buttonArrowColor", fg);
+        UIManager.put("ComboBox.selectionBackground", turkuazSoluk()); UIManager.put("ComboBox.selectionForeground", fg);
         UIManager.put("PopupMenu.background", surface); UIManager.put("PopupMenu.foreground", fg);
+        UIManager.put("PopupMenu.border", new LineBorder(border));
+        UIManager.put("Menu.background", surface); UIManager.put("Menu.foreground", fg);
+        UIManager.put("Menu.selectionBackground", soft); UIManager.put("Menu.selectionForeground", fg);
         UIManager.put("MenuItem.background", surface); UIManager.put("MenuItem.foreground", fg);
         UIManager.put("MenuItem.selectionBackground", turkuazSoluk()); UIManager.put("MenuItem.selectionForeground", fg);
+        UIManager.put("MenuItem.disabledForeground", secondary);
+        UIManager.put("MenuItem.acceleratorForeground", secondary); UIManager.put("MenuItem.acceleratorSelectionForeground", fg);
+        UIManager.put("MenuBar.background", surface); UIManager.put("MenuBar.foreground", fg);
+        UIManager.put("ScrollBar.background", bg); UIManager.put("ScrollBar.thumb", border);
+        UIManager.put("ScrollBar.track", soft);
         UIManager.put("List.background", surface); UIManager.put("List.foreground", fg);
         UIManager.put("Table.background", surface); UIManager.put("Table.foreground", fg);
         UIManager.put("Table.selectionBackground", turkuazSoluk()); UIManager.put("Table.selectionForeground", fg);
         UIManager.put("TableHeader.background", soft); UIManager.put("TableHeader.foreground", fg);
+        UIManager.put("Table.gridColor", border); UIManager.put("Table.focusCellBackground", soft); UIManager.put("Table.focusCellForeground", fg);
+        UIManager.put("List.selectionBackground", turkuazSoluk()); UIManager.put("List.selectionForeground", fg);
+        UIManager.put("TabbedPane.background", bg); UIManager.put("TabbedPane.foreground", fg);
+        UIManager.put("TabbedPane.selected", surface); UIManager.put("TabbedPane.contentAreaColor", surface);
         UIManager.put("ScrollPane.background", bg); UIManager.put("Viewport.background", bg);
         UIManager.put("OptionPane.background", surface); UIManager.put("OptionPane.messageForeground", fg);
+        UIManager.put("OptionPane.foreground", fg); UIManager.put("OptionPane.buttonBackground", soft); UIManager.put("OptionPane.buttonForeground", fg);
+        UIManager.put("FileChooser.background", surface); UIManager.put("FileChooser.foreground", fg);
         UIManager.put("ToolTip.background", soft); UIManager.put("ToolTip.foreground", fg);
         UIManager.put("CheckBox.background", bg); UIManager.put("CheckBox.foreground", fg);
         UIManager.put("RadioButton.background", bg); UIManager.put("RadioButton.foreground", fg);
