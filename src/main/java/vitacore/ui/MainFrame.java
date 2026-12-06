@@ -283,18 +283,21 @@ public class MainFrame extends JFrame {
     private void error(String title,Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),title,JOptionPane.ERROR_MESSAGE);}
 
     private JPanel dashboardPage(){
-        JPanel p=pageBase((preview?"VitaCore Klinik’e hoş geldiniz":"Günaydın, "+session.fullName().split(" ")[0]+"!"),
-                "Günlük klinik operasyonlarınızı, hasta akışını ve hizmet performansını yönetin.");
+        String greeting=preview?"VitaCore Klinik’e hoş geldiniz":"Günaydın, "+session.fullName().split(" ")[0]+"!";
+        String subtitle=session.isPatient()?"Randevularınıza ve sağlık bilgilerinize tek ekrandan ulaşın."
+                :session.isDoctor()?"Günlük hasta akışınızı, randevularınızı ve klinik değerlendirmelerinizi takip edin."
+                :"Günlük klinik operasyonlarını, hasta akışını ve hizmet performansını yönetin.";
+        JPanel p=pageBase(greeting,subtitle);
 
-        // Website ana sayfasındaki görsel hiyerarşi masaüstü Swing'e uyarlanır.
         int contentWidth=availableContentWidth();
         int heroPhotoWidth=Math.min(360,Math.max(210,contentWidth/3));
-        int heroPhotoHeight=contentWidth<760?190:220;
+        int heroHeight=contentWidth<760?220:260;
+        int heroPhotoHeight=heroHeight;
         int heroTextWidth=Math.max(200,Math.min(440,contentWidth-heroPhotoWidth-80));
         int heroHeadlineSize=contentWidth<680?24:29;
         JPanel hero=new ArkaPlanTasarimi(Tema.heroStart(),Tema.heroEnd());
         hero.setLayout(new BorderLayout(18,0)); hero.setBorder(new EmptyBorder(0,0,0,0));
-        hero.setPreferredSize(new Dimension(1050,220)); hero.setMaximumSize(new Dimension(Integer.MAX_VALUE,220));
+        hero.setPreferredSize(new Dimension(1050,heroHeight)); hero.setMaximumSize(new Dimension(Integer.MAX_VALUE,heroHeight));
         JPanel heroCopy=new JPanel(); heroCopy.setOpaque(false); heroCopy.setBorder(new EmptyBorder(15,24,15,12));
         heroCopy.setLayout(new BoxLayout(heroCopy,BoxLayout.Y_AXIS));
         JLabel eyebrow=new JLabel("VITACORE KLİNİK  ·  SAĞLIKTA GÜVENİN ADRESİ"); eyebrow.setForeground(Tema.heroAccent()); eyebrow.setFont(new Font("Segoe UI",Font.BOLD,10));
@@ -307,19 +310,19 @@ public class MainFrame extends JFrame {
         heroCopy.add(eyebrow); heroCopy.add(Box.createVerticalStrut(8)); heroCopy.add(headline); heroCopy.add(headline2); heroCopy.add(Box.createVerticalStrut(7)); heroCopy.add(desc); heroCopy.add(Box.createVerticalStrut(10)); heroCopy.add(heroActions);
         hero.add(heroCopy,BorderLayout.CENTER);
         JPanel heroVisual=new JPanel(new BorderLayout());heroVisual.setPreferredSize(new Dimension(heroPhotoWidth,heroPhotoHeight));
-        JLabel heroPhoto=new JLabel(loadImage("assets/brand/home-consultation.png",heroPhotoWidth,heroPhotoHeight-24));heroPhoto.setHorizontalAlignment(SwingConstants.CENTER);heroPhoto.setOpaque(true);heroPhoto.setBackground(Tema.yuzey3());heroVisual.add(heroPhoto,BorderLayout.CENTER);
-        JLabel heroPhotoNote=label("Temsili klinik görseli",9,true);heroPhotoNote.setForeground(Color.WHITE);heroPhotoNote.setOpaque(true);heroPhotoNote.setBackground(new Color(17,29,55));heroPhotoNote.setBorder(new EmptyBorder(4,8,4,8));heroVisual.add(heroPhotoNote,BorderLayout.SOUTH);hero.add(heroVisual,BorderLayout.EAST);
+        JLabel heroPhoto=new JLabel(loadImage("assets/brand/home-consultation.png",heroPhotoWidth,heroPhotoHeight));heroPhoto.setHorizontalAlignment(SwingConstants.CENTER);heroPhoto.setOpaque(true);heroPhoto.setBackground(Tema.yuzey3());heroVisual.add(heroPhoto,BorderLayout.CENTER);hero.add(heroVisual,BorderLayout.EAST);
         p.add(hero); p.add(Box.createVerticalStrut(14));
 
-        // Kurumun yapay olarak oluşturulmuş dış cephe görseli ve hızlı erişim alanı.
+        // Mevcut klinik görseli ve hızlı erişim alanı.
         if(preview || session.isPatient()){
             KartPanelTasarimi clinicFeature=card(); clinicFeature.setLayout(new BorderLayout(14,0));
-            JLabel exterior=new JLabel(loadImage("assets/brand/vitacore-clinic-exterior.png",300,150));
-            exterior.setPreferredSize(new Dimension(300,150)); clinicFeature.add(exterior,BorderLayout.WEST);
+            JPanel clinicVisual=new JPanel(new BorderLayout());clinicVisual.setPreferredSize(new Dimension(265,160));
+            JLabel exterior=new JLabel(loadImage("assets/brand/home-clinic.jpg",260,150));exterior.setHorizontalAlignment(SwingConstants.CENTER);clinicVisual.add(exterior,BorderLayout.CENTER);
+            clinicFeature.add(clinicVisual,BorderLayout.WEST);
             JPanel clinicCopy=new JPanel(); clinicCopy.setOpaque(false); clinicCopy.setLayout(new BoxLayout(clinicCopy,BoxLayout.Y_AXIS));
             clinicCopy.add(label("VitaCore Klinik'i keşfedin",17,true));
             clinicCopy.add(Box.createVerticalStrut(6));
-            clinicCopy.add(label("Modern klinik binamız, polikliniklerimiz ve hasta odaklı hizmet anlayışımız.",11,false));
+            JLabel clinicDescription=label("<html><div style='width:"+Math.max(220,contentWidth-340)+"px'>Polikliniklerimiz ve hasta odaklı hizmet anlayışımızı keşfedin.</div></html>",11,false);clinicDescription.setForeground(muted());clinicCopy.add(clinicDescription);
             clinicCopy.add(Box.createVerticalStrut(9));
             JPanel clinicActions=new JPanel(new FlowLayout(FlowLayout.LEFT,7,0)); clinicActions.setOpaque(false);
             JButton aboutBtn=secondary("Kliniğimizi Tanıyın"); aboutBtn.addActionListener(e->showPage("about"));
@@ -343,7 +346,7 @@ public class MainFrame extends JFrame {
         JPanel services=new JPanel(responsiveGrid(130,6,8,8)); services.setOpaque(false);
         String[][] serviceData={{"Kardiyoloji","cardiology.jpg","♥"},{"Dahiliye","internal.jpg","✚"},{"KBB","ent.jpg","◖"},{"Ortopedi","orthopedics.jpg","⌁"},{"Dermatoloji","dermatology.jpg","✧"},{"Çocuk Sağlığı","pediatrics.jpg","☺"}};
         Color[] serviceColors={Tema.mercan(),Tema.turkuaz(),Tema.mor(),Tema.amber(),Tema.mavi(),Tema.yesil()};
-        for(int si=0;si<serviceData.length;si++){String[] d=serviceData[si];JPanel tile=new JPanel(new BorderLayout(0,5));tile.setBackground(Tema.accentSurface(serviceColors[si]));tile.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik(),1,true),new EmptyBorder(7,7,8,7)));tile.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));JLabel pic=new JLabel(loadImage("assets/departments/"+d[1],100,58));pic.setHorizontalAlignment(SwingConstants.CENTER);tile.add(pic,BorderLayout.CENTER);JLabel name=label(d[0],11,true);name.setHorizontalAlignment(SwingConstants.CENTER);name.setForeground(serviceColors[si]);tile.add(name,BorderLayout.SOUTH);tile.addMouseListener(new MouseAdapter(){public void mouseClicked(MouseEvent e){showPage("departments");}});services.add(tile);}
+        for(int si=0;si<serviceData.length;si++){String[] d=serviceData[si];JPanel tile=new JPanel(new BorderLayout(0,5));tile.setBackground(Tema.accentSurface(serviceColors[si]));tile.setBorder(new CompoundBorder(new LineBorder(Tema.kenarlik(),1,true),new EmptyBorder(8,8,9,8)));tile.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));JLabel pic=new JLabel(loadImage("assets/departments/"+d[1],132,78));pic.setHorizontalAlignment(SwingConstants.CENTER);tile.add(pic,BorderLayout.CENTER);JLabel name=label(d[0],11,true);name.setHorizontalAlignment(SwingConstants.CENTER);name.setForeground(serviceColors[si]);tile.add(name,BorderLayout.SOUTH);tile.addMouseListener(new MouseAdapter(){public void mouseClicked(MouseEvent e){showPage("departments");}});services.add(tile);}
         serviceWrap.add(services,BorderLayout.CENTER); p.add(serviceWrap); p.add(Box.createVerticalStrut(12));
 
         Map<String,Integer> stats=new LinkedHashMap<>();
@@ -381,7 +384,7 @@ public class MainFrame extends JFrame {
         KartPanelTasarimi flow=card();flow.setLayout(new BorderLayout(0,8));
         JPanel flowHead=new JPanel(new BorderLayout());flowHead.setOpaque(false);
         flowHead.add(label("Haftalık Klinik Akışı",15,true),BorderLayout.WEST);
-        JLabel sampleTag=label("TEMSİLİ HAFTALIK DAĞILIM",9,true);sampleTag.setForeground(Tema.mavi());flowHead.add(sampleTag,BorderLayout.EAST);
+        JLabel sampleTag=label("DEMO DAĞILIMI",9,true);sampleTag.setForeground(Tema.mavi());flowHead.add(sampleTag,BorderLayout.EAST);
         flow.add(flowHead,BorderLayout.NORTH);flow.add(new WeeklyChart(),BorderLayout.CENTER);flow.setPreferredSize(new Dimension(450,148));
         KartPanelTasarimi highlights=card();highlights.setLayout(new BoxLayout(highlights,BoxLayout.Y_AXIS));
         highlights.add(label("Klinik Bilgi Merkezi & Duyurular",15,true));highlights.add(Box.createVerticalStrut(9));
@@ -457,7 +460,7 @@ public class MainFrame extends JFrame {
         JLabel d=label(detail,10,false);d.setForeground(muted());d.setAlignmentX(Component.LEFT_ALIGNMENT);
         copy.add(h);copy.add(Box.createVerticalStrut(2));copy.add(d);row.add(copy,BorderLayout.CENTER);return row;
     }
-    /** Sofistike, yüksek kontrastlı haftalık sütun grafiği. Değerler demo/temsili veridir. */
+    /** Sofistike, yüksek kontrastlı haftalık sütun grafiği. Değerler demo verisidir. */
     private static final class WeeklyChart extends JPanel {
         private final int[] values={42,58,49,76,63,88,71};
         private final String[] days={"Pzt","Sal","Çar","Per","Cum","Cmt","Paz"};
@@ -593,7 +596,7 @@ public class MainFrame extends JFrame {
         introText.add(label("Doğru uzman, güven veren bakım.",17,true));introText.add(Box.createVerticalStrut(7));
         JLabel blurb=label("Farklı uzmanlık alanlarında deneyimli hekim kadromuzla tanışın.",11,false);blurb.setForeground(muted());introText.add(blurb);
         introText.add(Box.createVerticalStrut(9));JLabel stat=label("30 hekim  ·  10 poliklinik",11,true);stat.setForeground(Tema.turkuaz());introText.add(stat);intro.add(introText,BorderLayout.CENTER);p.add(intro);p.add(Box.createVerticalStrut(14));
-        JLabel demoNotice=label("Doktor adları ve fotoğraflar demo amaçlı temsili içeriktir; gerçek hekim profili değildir.",10,false);demoNotice.setForeground(muted());p.add(demoNotice);p.add(Box.createVerticalStrut(8));
+        JLabel demoNotice=label("Doktor adları ve fotoğrafları demo içeriğidir; gerçek hekim profili değildir.",10,false);demoNotice.setForeground(muted());p.add(demoNotice);p.add(Box.createVerticalStrut(8));
         JPanel filters=new JPanel(new GridLayout(0,1,0,8));filters.setOpaque(false);
         JTextField search=field(22);search.setToolTipText("Doktor adı, unvan, uzmanlık veya eğitim kurumu ara");
         if(!pendingDoctorSearch.isBlank()){search.setText(pendingDoctorSearch);search.setForeground(fg());pendingDoctorSearch="";}
@@ -636,7 +639,7 @@ public class MainFrame extends JFrame {
     }
     private void doctorProfile(Map<String,Object> d){
         JPanel panel=new JPanel(new BorderLayout(16,0));panel.setPreferredSize(new Dimension(Math.min(700,Math.max(580,getWidth()-140)),Math.min(390,Math.max(330,getHeight()-230))));
-        JPanel photoWrap=card();photoWrap.setLayout(new BorderLayout());photoWrap.add(new JLabel(doctorPhoto(d,205,245)),BorderLayout.NORTH);JLabel photoNote=label("Temsili doktor fotoğrafı",9,false);photoNote.setForeground(muted());photoWrap.add(photoNote,BorderLayout.SOUTH);
+        JPanel photoWrap=card();photoWrap.setLayout(new BorderLayout());photoWrap.add(new JLabel(doctorPhoto(d,205,245)),BorderLayout.NORTH);
         photoWrap.add(label(str(d,"poliklinik"),12,true),BorderLayout.SOUTH);panel.add(photoWrap,BorderLayout.WEST);
         JPanel details=new JPanel();details.setOpaque(false);details.setLayout(new BoxLayout(details,BoxLayout.Y_AXIS));
         details.add(label(str(d,"unvan")+" "+str(d,"ad_soyad"),21,true));details.add(Box.createVerticalStrut(5));
@@ -661,7 +664,7 @@ public class MainFrame extends JFrame {
         JLabel title=label("Sağlığınız için doğru bölüm burada.",17,true);title.setForeground(Color.WHITE);copy.add(title);copy.add(Box.createVerticalStrut(7));
         JLabel sub=label("10 uzmanlık alanı · Hekim kadrosu · Randevu planlama",11,false);sub.setForeground(Tema.heroSubtle());copy.add(sub);
         hero.add(copy,BorderLayout.CENTER);hero.add(new JLabel(loadImage("assets/brand/home-clinic.jpg",170,96)),BorderLayout.EAST);p.add(hero);p.add(Box.createVerticalStrut(5));
-        JLabel departmentPhotoNote=label("Bölüm fotoğrafları tasarım amaçlı temsili görsellerdir.",10,false);departmentPhotoNote.setForeground(muted());p.add(departmentPhotoNote);p.add(Box.createVerticalStrut(9));
+        p.add(Box.createVerticalStrut(9));
         int deptMinWidth=availableContentWidth()<760?260:300;int deptColumns=adaptiveColumns(deptMinWidth,3);
         int deptPhotoWidth=Math.max(220,Math.min(390,(availableContentWidth()-(deptColumns-1)*14)/deptColumns-40));
         JPanel grid=new JPanel(responsiveGrid(deptMinWidth,3,14,14));grid.setOpaque(false);
@@ -934,7 +937,7 @@ public class MainFrame extends JFrame {
             JLabel title=label(topic[0],13,true);title.setAlignmentX(Component.LEFT_ALIGNMENT);text.add(title);text.add(Box.createVerticalStrut(5));
             JLabel note=label("Genel bilgilendirme · tıbbi öneri yerine geçmez.",10,false);note.setForeground(muted());note.setAlignmentX(Component.LEFT_ALIGNMENT);text.add(note);c.add(text,BorderLayout.CENTER);grid.add(c);
         }
-        p.add(grid);p.add(Box.createVerticalStrut(8));JLabel disclaimer=label("Görseller ve konu kartları temsili örneklerdir; içerikler tanı veya tedavi önerisi değildir.",10,false);disclaimer.setForeground(muted());p.add(disclaimer);return p;
+        p.add(grid);p.add(Box.createVerticalStrut(8));JLabel disclaimer=label("Bilgiler genel bilgilendirme amaçlıdır; içerikler tanı veya tedavi önerisi değildir.",10,false);disclaimer.setForeground(muted());p.add(disclaimer);return p;
     }
     private JPanel patientCalendarPage(){JPanel p=pageBase("Sağlık Takvimim","Randevularınızı, kontrol tarihlerinizi ve takip hatırlatmalarınızı bir arada görün.");String[][] rows={{"12 Aralık 2026 · 10:30","Dahiliye kontrol randevusu","Planlandı"},{"18 Aralık 2026 · 09:00","Laboratuvar kontrolü","Hatırlatma"},{"05 Ocak 2027 · 14:00","Doktor kontrolü","Planlandı"}};for(String[] r:rows){KartPanelTasarimi c=card();c.setLayout(new BorderLayout(8,0));c.add(label(r[0],13,true),BorderLayout.WEST);c.add(label(r[1],11,false),BorderLayout.CENTER);JLabel s=label(r[2],10,true);s.setForeground(Tema.turkuaz());c.add(s,BorderLayout.EAST);p.add(c);p.add(Box.createVerticalStrut(8));}p.add(label("Tarihler örnek veridir; gerçek takvim randevu veritabanıyla ilişkilendirilmelidir.",10,false));return p;}
     private JPanel auditPage(){
@@ -950,7 +953,24 @@ public class MainFrame extends JFrame {
         p.add(Box.createVerticalStrut(8));p.add(label("Bu kayıtlar uygulama tarafından eklenir. Üretim ortamında veritabanı yöneticisi erişimi ayrıca sınırlandırılmalı; yedekleme ve dış sistem log saklama politikası uygulanmalıdır.",10,false));return p;
     }
 
-    private JPanel aboutPage(){JPanel p=pageBase("VitaCore Klinik Hakkında","Sağlık hizmetlerini bütüncül, erişilebilir ve hasta odaklı bir yaklaşımla bir araya getiren kurumsal klinik yapısı.");KartPanelTasarimi hero=card();hero.setLayout(new BorderLayout(16,0));JLabel exterior=new JLabel(loadImage("assets/brand/vitacore-clinic-exterior.png",440,230));exterior.setPreferredSize(new Dimension(440,230));hero.add(exterior,BorderLayout.CENTER);JPanel heroText=new JPanel();heroText.setOpaque(false);heroText.setLayout(new BoxLayout(heroText,BoxLayout.Y_AXIS));JLabel h=label("Sağlığınız, yaşam kaliteniz.",23,true);h.setForeground(Tema.turkuaz());heroText.add(h);heroText.add(Box.createVerticalStrut(9));heroText.add(label("Modern mimari, erişilebilir sağlık hizmetleri ve multidisipliner uzman kadrosu.",12,false));heroText.add(Box.createVerticalStrut(10));heroText.add(label("Görsel: VitaCore Klinik için yapay olarak oluşturulmuş konsept dış cephe tasarımıdır.",10,false));hero.add(heroText,BorderLayout.EAST);p.add(hero);p.add(Box.createVerticalStrut(14));JPanel vals=new JPanel(new GridLayout(1,3,12,12));vals.setOpaque(false);vals.add(infoCard("Misyonumuz","Bilimsel, güvenilir ve etik ilkelerle; her yaştan bireye nitelikli ve bütüncül sağlık hizmeti sunmak.",Tema.turkuaz()));vals.add(infoCard("Vizyonumuz","Sağlık teknolojilerini insan odaklı bakımla birleştirerek güvenilir bir sağlık kurumu olmak.",Tema.mavi()));vals.add(infoCard("Değerlerimiz","Hasta odaklılık · Güven ve şeffaflık · Bilimsel yaklaşım · Sürekli gelişim · Ekip çalışması",Tema.mor()));p.add(vals);p.add(Box.createVerticalStrut(16));KartPanelTasarimi timeline=card();timeline.setLayout(new BoxLayout(timeline,BoxLayout.Y_AXIS));timeline.add(label("Kurumsal Yolculuğumuz",18,true));String[][] years={{"2015","VitaCore Klinik'in kuruluş vizyonu oluşturuldu."},{"2017","Poliklinik hizmetleri ve uzmanlık alanları genişletildi."},{"2019","Dijital randevu ve hasta takip süreçleri geliştirildi."},{"2022","Laboratuvar ve tanı süreçleri modernize edildi."},{"2024","Hasta odaklı takip ve sağlıklı yaşam danışmanlığı güçlendirildi."},{"2026","Bütünleşik klinik otomasyon altyapısı geliştirildi."}};for(String[] y:years){JPanel r=new JPanel(new BorderLayout(14,0));r.setOpaque(false);JLabel yy=label(y[0],14,true);yy.setForeground(accent());r.add(yy,BorderLayout.WEST);r.add(label(y[1],12,false),BorderLayout.CENTER);r.setBorder(new EmptyBorder(9,0,9,0));timeline.add(r);}p.add(timeline);return p;}
+    private JPanel aboutPage(){
+        JPanel p=pageBase("VitaCore Klinik Hakkında","Sağlık hizmetlerini bütüncül, erişilebilir ve hasta odaklı bir yaklaşımla bir araya getiren kurumsal klinik yapısı.");
+        KartPanelTasarimi hero=card();hero.setLayout(new BorderLayout(16,0));
+        JLabel clinicPhoto=new JLabel(loadImage("assets/brand/home-clinic.jpg",440,230));clinicPhoto.setPreferredSize(new Dimension(440,230));hero.add(clinicPhoto,BorderLayout.CENTER);
+        JPanel heroText=new JPanel();heroText.setOpaque(false);heroText.setLayout(new BoxLayout(heroText,BoxLayout.Y_AXIS));
+        JLabel h=label("Sağlığınız, yaşam kaliteniz.",23,true);h.setForeground(Tema.turkuaz());heroText.add(h);
+        heroText.add(Box.createVerticalStrut(9));heroText.add(label("Erişilebilir sağlık hizmetleri ve multidisipliner yaklaşım.",12,false));
+        hero.add(heroText,BorderLayout.EAST);p.add(hero);p.add(Box.createVerticalStrut(14));
+        JPanel vals=new JPanel(new GridLayout(1,3,12,12));vals.setOpaque(false);
+        vals.add(infoCard("Misyonumuz","Bilimsel, güvenilir ve etik ilkelerle; her yaştan bireye nitelikli ve bütüncül sağlık hizmeti sunmak.",Tema.turkuaz()));
+        vals.add(infoCard("Vizyonumuz","Sağlık teknolojilerini insan odaklı bakımla birleştirerek güvenilir bir sağlık kurumu olmak.",Tema.mavi()));
+        vals.add(infoCard("Değerlerimiz","Hasta odaklılık · Güven ve şeffaflık · Bilimsel yaklaşım · Sürekli gelişim · Ekip çalışması",Tema.mor()));
+        p.add(vals);p.add(Box.createVerticalStrut(16));
+        KartPanelTasarimi timeline=card();timeline.setLayout(new BoxLayout(timeline,BoxLayout.Y_AXIS));timeline.add(label("Kurumsal Yolculuğumuz",18,true));
+        String[][] years={{"2015","VitaCore Klinik'in kuruluş vizyonu oluşturuldu."},{"2017","Poliklinik hizmetleri ve uzmanlık alanları genişletildi."},{"2019","Dijital randevu ve hasta takip süreçleri geliştirildi."},{"2022","Laboratuvar ve tanı süreçleri modernize edildi."},{"2024","Hasta odaklı takip ve sağlıklı yaşam danışmanlığı güçlendirildi."},{"2026","Bütünleşik klinik otomasyon altyapısı geliştirildi."}};
+        for(String[] y:years){JPanel r=new JPanel(new BorderLayout(14,0));r.setOpaque(false);JLabel yy=label(y[0],14,true);yy.setForeground(accent());r.add(yy,BorderLayout.WEST);r.add(label(y[1],12,false),BorderLayout.CENTER);r.setBorder(new EmptyBorder(9,0,9,0));timeline.add(r);}
+        p.add(timeline);return p;
+    }
     private JPanel infoCard(String title,String body,Color accent){KartPanelTasarimi c=card();c.setLayout(new BoxLayout(c,BoxLayout.Y_AXIS));JLabel icon=label("✦",22,true);icon.setForeground(accent);c.add(icon);c.add(Box.createVerticalStrut(8));c.add(label(title,15,true));c.add(Box.createVerticalStrut(8));JLabel b=label("<html><div style='width:210px'>"+body+"</div></html>",11,false);c.add(b);return c;}
     private JPanel faqPage(){
         JPanel p=pageBase("Sıkça Sorulan Sorular","VitaCore Klinik hizmetleri, randevu ve dijital işlemler hakkında kısa yanıtlar.");

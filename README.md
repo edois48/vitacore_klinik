@@ -9,7 +9,7 @@ Bu sürüm 4.0 Demo paketinin devamıdır. Java Swing/JDBC mimarisi, MySQL şema
 
 ## 4.3 güncellemeleri
 - Haftalık klinik grafiği eksen, ölçek, değer etiketleri ve tema renkleriyle yeniden düzenlendi.
-- Grafik açıkça temsili veri olarak etiketlenir; sabit demo değerlerinin canlı verilerle karıştırılması önlenir.
+- Grafik demo verisi olarak etiketlenir; sabit değerlerin canlı verilerle karıştırılması önlenir.
 
 ## 4.2 güncellemeleri
 - Neon renkler yerine sofistike arduvaz, adaçayı, duman mavisi, mürdüm, sıcak kil ve amber paleti.
@@ -43,7 +43,7 @@ Bu sürüm 4.0 Demo paketinin devamıdır. Java Swing/JDBC mimarisi, MySQL şema
 Varsayılan yerel bağlantı: `127.0.0.1:3306`, veritabanı `vitacore_db`, kullanıcı `root`, şifre boş.
 
 ## Demo sınırları
-- Doktor portreleri ve örnek hasta/randevu kayıtları temsili/kurgusaldır. Kurum adresi, telefon, tarihçe ve biyografiler gerçek kurum bilgileriyle değiştirilmeden gerçek bilgi olarak yayımlanmamalıdır.
+- Doktor portreleri ve örnek hasta/randevu kayıtları demo/kurgusaldır. Kurum adresi, telefon, tarihçe ve biyografiler gerçek kurum bilgileriyle değiştirilmeden gerçek bilgi olarak yayımlanmamalıdır.
 - E-posta gönderim servisi bağlı değildir. Akıllı sağlık asistanı tanı koymaz; anahtar kelime tabanlı genel poliklinik yönlendirmesi yapar.
 - Poliklinik içerikleri genel bilgilendirme amaçlıdır; tıbbi tanı veya tedavi önerisi değildir.
 - Gerçek hasta verisiyle kullanım öncesinde güvenlik, erişim denetimi, yedekleme ve mevzuat gereklilikleri tamamlanmalıdır.
