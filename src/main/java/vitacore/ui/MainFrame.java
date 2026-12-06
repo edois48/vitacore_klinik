@@ -147,14 +147,14 @@ public class MainFrame extends JFrame {
         Tema.applyDefaults();
         getContentPane().removeAll();nav.clear();
         JPanel root=new JPanel(new BorderLayout());root.setBackground(bg());
-        sidebar=buildSidebar();sidebar.setVisible(drawerOpen);root.add(sidebar,BorderLayout.WEST);
+        sidebar=buildSidebar();sidebar.setVisible(!compactSidebar||drawerOpen);root.add(sidebar,BorderLayout.WEST);
         JPanel main=new JPanel(new BorderLayout());main.setBackground(bg());main.add(buildTopbar(),BorderLayout.NORTH);
         contentHost=new JPanel(new BorderLayout());contentHost.setBackground(bg());main.add(contentHost,BorderLayout.CENTER);
         main.add(buildStatusbar(),BorderLayout.SOUTH);root.add(main,BorderLayout.CENTER);
         setContentPane(root);showPage(activePage);revalidate();repaint();
     }
     private JPanel buildSidebar(){
-        JPanel p=new JPanel(new BorderLayout(0,8));p.setPreferredSize(new Dimension(280,0));p.setBackground(Tema.yanMenu());p.setBorder(new EmptyBorder(14,compactSidebar?6:13,13,compactSidebar?6:13));
+        JPanel p=new JPanel(new BorderLayout(0,8));p.setPreferredSize(new Dimension(compactSidebar?76:280,0));p.setBackground(Tema.yanMenu());p.setBorder(new EmptyBorder(14,compactSidebar?6:13,13,compactSidebar?6:13));
         JPanel brand=new JPanel(new FlowLayout(compactSidebar?FlowLayout.CENTER:FlowLayout.LEFT,9,0));brand.setOpaque(false);
         JButton logo=new JButton(loadImage("assets/brand/logo-mark.png",compactSidebar?42:42,compactSidebar?42:42));
         logo.setToolTipText("Ana sayfaya dön");logo.setBorderPainted(false);logo.setContentAreaFilled(false);logo.setFocusPainted(false);logo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));logo.addActionListener(e->showPage("dashboard"));brand.add(logo);
@@ -162,7 +162,7 @@ public class MainFrame extends JFrame {
         p.add(brand,BorderLayout.NORTH);
         JPanel menu=new JPanel();menu.setOpaque(false);
         menu.setLayout(new BoxLayout(menu,BoxLayout.Y_AXIS));
-        if(true){JLabel caption=new JLabel("  MENÜ  /  ÇALIŞMA ALANI");caption.setForeground(new Color(150,179,197));caption.setFont(new Font("Segoe UI",Font.BOLD,10));caption.setAlignmentX(Component.LEFT_ALIGNMENT);menu.add(caption);menu.add(Box.createVerticalStrut(9));}
+        if(!compactSidebar){JLabel caption=new JLabel("  MENÜ  /  ÇALIŞMA ALANI");caption.setForeground(new Color(150,179,197));caption.setFont(new Font("Segoe UI",Font.BOLD,10));caption.setAlignmentX(Component.LEFT_ALIGNMENT);menu.add(caption);menu.add(Box.createVerticalStrut(9));}
         String[][] items={{"dashboard","","Genel Bakış"},{"patients","","Hasta Yönetimi"},{"doctors","","Doktor Kadrosu"},{"departments","","Poliklinikler"},{"appointments","","Randevular"},{"queue","","Hasta Sıra & Çağrı"},{"schedule","","Doktor Çalışma Takvimi"},{"examination","","Muayene Kayıtları"},{"labs","","Laboratuvar"},{"health","","Hasta Sağlık Dosyası"},{"history","","Sağlık Geçmişim"},{"profiles","","Doktor Uzmanlık Profilleri"},{"reviews","","Hasta Değerlendirmeleri"},{"news","","Sağlık Gündemi"},{"medicines","","İlaç Rehberi"},{"dermo","","Dermokozmetik"},{"supplements","","Vitamin & Takviyeler"},{"library","","Sağlık Kütüphanesi"},{"calendar","","Sağlık Takvimim"},{"audit","","Erişim ve Denetim"},{"assistant","","Akıllı Sağlık Asistanı"},{"wellness","","Sağlıklı Yaşam"},{"management","","Klinik Yönetimi"},{"about","","Hakkımızda"},{"contact","","İletişim"},{"settings","","Bağlantı Ayarları"}};
         for(String[] it:items){if(allowed(it[0]))menu.add(navButton(it[0],it[1],it[2]));}
         JScrollPane menuScroll=new JScrollPane(menu);menuScroll.setBorder(BorderFactory.createEmptyBorder());menuScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);menuScroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);menuScroll.getViewport().setBackground(Tema.yanMenu());menuScroll.setOpaque(false);menuScroll.getViewport().setOpaque(false);menuScroll.getVerticalScrollBar().setUnitIncrement(16);p.add(menuScroll,BorderLayout.CENTER);
@@ -180,31 +180,30 @@ public class MainFrame extends JFrame {
     private void styleSidebarAction(JButton b){b.setAlignmentX(Component.LEFT_ALIGNMENT);b.setHorizontalAlignment(compactSidebar?SwingConstants.CENTER:SwingConstants.LEFT);b.setForeground(Tema.sidebarText());b.setBackground(Tema.navSelected());b.setBorder(new EmptyBorder(9,10,9,10));b.setFocusPainted(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));b.setMaximumSize(new Dimension(Integer.MAX_VALUE,38));}
     private boolean allowed(String key){if(preview)return publicPage(key)||(captureMode&&key.equals("appointments")&&"appointments".equals(activePage));if(session.isAdmin())return true;if(session.isDoctor())return !Set.of("management").contains(key);if(session.isReception())return !Set.of("examination","health","wellness","assistant").contains(key);if(session.isPatient())return Set.of("dashboard","appointments","labs","health","history","calendar","wellness","assistant","doctors","departments","profiles","reviews","news","medicines","dermo","supplements","library","about","contact").contains(key);return true;}
     private JButton navButton(String key,String icon,String text){
-        String code=navCode(key);
-        JButton b=new JButton("  "+text,navIcon(key,false));
+        JButton b=new JButton(compactSidebar?"":"  "+text,navIcon(key,false));
         b.setMaximumSize(new Dimension(Integer.MAX_VALUE,42));
-        b.setPreferredSize(new Dimension(248,42));
-        b.setAlignmentX(Component.LEFT_ALIGNMENT);b.setHorizontalAlignment(SwingConstants.LEFT);b.setIconTextGap(10);
+        b.setPreferredSize(new Dimension(compactSidebar?60:248,42));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);b.setHorizontalAlignment(compactSidebar?SwingConstants.CENTER:SwingConstants.LEFT);b.setIconTextGap(compactSidebar?0:10);
         b.setFont(new Font("Segoe UI",Font.BOLD,11));b.setToolTipText(text);
-        b.setForeground(new Color(246,250,255));b.setBackground(new Color(35,61,96));b.setBorder(new CompoundBorder(new MatteBorder(0,3,0,0,new Color(35,61,96)),new EmptyBorder(0,10,0,8)));
+        b.setForeground(new Color(246,250,255));b.setBackground(Tema.yanMenu());b.setBorder(new CompoundBorder(new MatteBorder(0,3,0,0,Tema.yanMenu()),new EmptyBorder(0,compactSidebar?0:10,0,compactSidebar?0:8)));
         b.setFocusPainted(false);b.setContentAreaFilled(true);b.setOpaque(true);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        b.addMouseListener(new MouseAdapter(){public void mouseEntered(MouseEvent e){if(!key.equals(activePage))b.setBackground(new Color(48,82,119));}public void mouseExited(MouseEvent e){if(!key.equals(activePage))b.setBackground(new Color(35,61,96));}});b.addActionListener(e->showPage(key));nav.put(key,b);return b;
+        b.addMouseListener(new MouseAdapter(){public void mouseEntered(MouseEvent e){if(!key.equals(activePage))b.setBackground(Tema.yanMenu().brighter());}public void mouseExited(MouseEvent e){if(!key.equals(activePage))b.setBackground(Tema.yanMenu());}});b.addActionListener(e->showPage(key));nav.put(key,b);return b;
     }
     private JPanel buildTopbar(){
         JPanel top=new JPanel(new BorderLayout(10,0));top.setBackground(surface());top.setBorder(new CompoundBorder(new MatteBorder(0,0,1,0,Tema.kenarlik()),new EmptyBorder(10,compactSidebar?10:16,10,compactSidebar?8:14)));
         JPanel titleWrap=new JPanel(new FlowLayout(FlowLayout.LEFT,10,0));titleWrap.setOpaque(false);
         JButton brandHome=new JButton(loadImage("assets/brand/logo-mark.png",34,34));brandHome.setToolTipText("VitaCore Klinik ana sayfası");brandHome.setBorderPainted(false);brandHome.setContentAreaFilled(false);brandHome.setFocusPainted(false);brandHome.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));brandHome.addActionListener(e->showPage("dashboard"));titleWrap.add(brandHome);
-        JButton hamburger=new JButton("☰");hamburger.setFont(new Font("Segoe UI Symbol",Font.BOLD,21));hamburger.setForeground(Color.WHITE);hamburger.setBackground(Tema.turkuaz());hamburger.setBorder(new EmptyBorder(4,12,4,12));hamburger.setFocusPainted(false);hamburger.setToolTipText(drawerOpen?"Menüyü kapat":"Menüyü aç");hamburger.addActionListener(e->{drawerOpen=!drawerOpen;sidebar.setVisible(drawerOpen);hamburger.setToolTipText(drawerOpen?"Menüyü kapat":"Menüyü aç");revalidate();repaint();});titleWrap.add(hamburger);
+        JButton hamburger=new JButton("☰");hamburger.setFont(new Font("Segoe UI Symbol",Font.BOLD,21));hamburger.setForeground(Color.WHITE);hamburger.setBackground(Tema.turkuaz());hamburger.setBorder(new EmptyBorder(4,12,4,12));hamburger.setFocusPainted(false);hamburger.setToolTipText(drawerOpen?"Menüyü kapat":"Menüyü aç");hamburger.setVisible(compactSidebar);hamburger.addActionListener(e->{drawerOpen=!drawerOpen;sidebar.setVisible(!compactSidebar||drawerOpen);hamburger.setToolTipText(drawerOpen?"Menüyü kapat":"Menüyü aç");revalidate();repaint();});titleWrap.add(hamburger);
         JPanel title=new JPanel();title.setOpaque(false);title.setLayout(new BoxLayout(title,BoxLayout.Y_AXIS));
         pageTitle=new JLabel("Genel Bakış");pageTitle.setForeground(fg());pageTitle.setFont(new Font("Segoe UI",Font.BOLD,getWidth()<900?15:compactSidebar?17:20));
         JLabel date=new JLabel(java.time.LocalDate.now().toString()+"  ·  Klinik operasyon merkezi");date.setForeground(muted());date.setFont(new Font("Segoe UI",Font.PLAIN,10));date.setVisible(getWidth()>=900);title.add(pageTitle);title.add(Box.createVerticalStrut(3));title.add(date);titleWrap.add(title);top.add(titleWrap,BorderLayout.WEST);
         JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT,6,0));actions.setOpaque(false);
         JTextField search=new MetinKutusuTasarimi(14);search.setToolTipText("Hasta veya doktor arayın");search.setText(getWidth()<900?"Ara":"Hasta / doktor ara");search.setPreferredSize(new Dimension(getWidth()<900?64:compactSidebar?132:190,35));search.setForeground(muted());
         search.addFocusListener(new FocusAdapter(){public void focusGained(FocusEvent e){if(search.getText().equals("Hasta / doktor ara")||search.getText().equals("Ara"))search.setText("");}public void focusLost(FocusEvent e){if(search.getText().isBlank())search.setText(getWidth()<900?"Ara":"Hasta / doktor ara");}});
-        search.addActionListener(e->{String q=search.getText().trim();if(!q.isBlank()&&!q.equals("Hasta / doktor ara")&&!q.equals("Ara")){showPage("patients");}});search.setVisible(!preview);actions.add(search);
+        search.addActionListener(e->{String q=search.getText().trim();if(!q.isBlank()&&!q.equals("Hasta / doktor ara")&&!q.equals("Ara")){showPage("patients");}});search.setVisible(!preview&&getWidth()>=1120);actions.add(search);
         JButton theme=new JButton(Tema.koyuMu()?"☀ Tema":"☾ Tema");theme.setFont(new Font("Segoe UI",Font.BOLD,11));theme.setForeground(fg());theme.setBackground(soft());theme.setBorder(new EmptyBorder(9,10,9,10));theme.setPreferredSize(new Dimension(72,35));theme.setFocusPainted(false);theme.setToolTipText("Açık / koyu tema");theme.addActionListener(e->{Tema.koyuTema(!Tema.koyuMu());rebuild();});actions.add(theme);
-        if(preview){JButton book=primary("Randevu Al");book.setToolTipText("Randevu almak için giriş yapın");book.setPreferredSize(new Dimension(116,35));book.addActionListener(e->showPage("appointments"));actions.add(book);JButton signIn=secondary("Giriş Yap");signIn.setPreferredSize(new Dimension(82,35));signIn.addActionListener(e->openAccessDialog(null,false));actions.add(signIn);}else if(!compactSidebar){JLabel signed=new JLabel(session.fullName());signed.setForeground(Tema.yesil());signed.setFont(new Font("Segoe UI",Font.BOLD,10));actions.add(signed);}
-        JButton bell=secondary(getWidth()<900?"Bild.":"Bildirim");bell.setPreferredSize(new Dimension(getWidth()<900?52:74,35));bell.setToolTipText("Bildirim merkezi");bell.addActionListener(e->JOptionPane.showMessageDialog(this,"Şu anda yeni bildiriminiz bulunmuyor.","Bildirimler",JOptionPane.INFORMATION_MESSAGE));bell.setVisible(!preview);actions.add(bell);
+        if(preview){JButton book=primary("Randevu Al");book.setToolTipText("Randevu almak için giriş yapın");book.setPreferredSize(new Dimension(116,35));book.addActionListener(e->showPage("appointments"));actions.add(book);JButton signIn=secondary("Giriş Yap");signIn.setPreferredSize(new Dimension(82,35));signIn.addActionListener(e->openAccessDialog(null,false));signIn.setVisible(getWidth()>=1120);actions.add(signIn);}else if(!compactSidebar&&getWidth()>=1120){JLabel signed=new JLabel(session.fullName());signed.setForeground(Tema.yesil());signed.setFont(new Font("Segoe UI",Font.BOLD,10));actions.add(signed);}
+        JButton bell=secondary(getWidth()<900?"Bild.":"Bildirim");bell.setPreferredSize(new Dimension(getWidth()<900?52:74,35));bell.setToolTipText("Bildirim merkezi");bell.addActionListener(e->JOptionPane.showMessageDialog(this,"Şu anda yeni bildiriminiz bulunmuyor.","Bildirimler",JOptionPane.INFORMATION_MESSAGE));bell.setVisible(!preview&&getWidth()>=1120);actions.add(bell);
         top.add(actions,BorderLayout.EAST);return top;
     }
     private JPanel buildStatusbar(){JPanel p=new JPanel(new BorderLayout());p.setBackground(surface());p.setBorder(new CompoundBorder(new MatteBorder(1,0,0,0,Tema.kenarlik()),new EmptyBorder(7,17,7,17)));statusLabel=new JLabel(preview?"●  Ziyaretçi görünümü · Örnek veriler · İşlemler için Giriş Yap":"●  Güvenli oturum açık · MySQL / JDBC bağlantısı");statusLabel.setFont(new Font("Segoe UI",Font.PLAIN,10));statusLabel.setForeground(muted());JLabel right=new JLabel("VitaCore Desktop 5.6 · Java Swing");right.setForeground(muted());right.setFont(new Font("Segoe UI",Font.PLAIN,10));right.setText("VitaCore Desktop 5.7 · Java Swing");p.add(statusLabel,BorderLayout.WEST);p.add(right,BorderLayout.EAST);return p;}
@@ -213,7 +212,7 @@ public class MainFrame extends JFrame {
     /** Test/preview harness icin sayfa degistirme girisi. */
     public void showPreviewPage(String key){ if(!preview) throw new IllegalStateException("Yalnizca onizleme penceresinde kullanilabilir."); captureMode=true;try{activePage=key;rebuild();showPage(key);}finally{captureMode=false;} }
 
-    private void showPage(String key){if(preview&&!captureMode&&!publicPage(key)){openAccessDialog(key,false);return;}activePage=key;drawerOpen=false;if(sidebar!=null)sidebar.setVisible(false);for(Map.Entry<String,JButton> e:nav.entrySet()){boolean selected=e.getKey().equals(key);e.getValue().setOpaque(true);e.getValue().setContentAreaFilled(true);e.getValue().setBackground(selected?new Color(20,139,145):new Color(35,61,96));e.getValue().setForeground(Color.WHITE);e.getValue().setIcon(navIcon(e.getKey(),selected));}contentHost.removeAll();JPanel page;
+    private void showPage(String key){if(preview&&!captureMode&&!publicPage(key)){openAccessDialog(key,false);return;}activePage=key;drawerOpen=false;if(sidebar!=null)sidebar.setVisible(!compactSidebar);for(Map.Entry<String,JButton> e:nav.entrySet()){boolean selected=e.getKey().equals(key);e.getValue().setOpaque(true);e.getValue().setContentAreaFilled(true);e.getValue().setBackground(selected?Tema.navSelected():Tema.yanMenu());e.getValue().setForeground(Color.WHITE);e.getValue().setIcon(navIcon(e.getKey(),selected));}contentHost.removeAll();JPanel page;
         switch(key){case "patients":page=patientsPage();break;case "doctors":page=doctorsPage();break;case "departments":page=departmentsPage();break;case "appointments":page=appointmentsPage();break;case "queue":page=queuePage();break;case "schedule":page=schedulePage();break;case "examination":page=examinationPage();break;case "labs":page=labsPage();break;case "health":page=healthPage();break;case "history":page=healthHistoryPage();break;case "profiles":page=doctorProfilesPage();break;case "reviews":page=reviewsPage();break;case "news":page=knowledgePage("Sağlık Gündemi","Dünya Sağlık Örgütü, Sağlık Bakanlığı ve güvenilir kuruluşların duyurularını takip edin.","news");break;case "medicines":page=knowledgePage("İlaç Rehberi","Etken madde, kullanım amacı ve güvenlik bilgileri. İlaç başlama veya doz önerisi vermez.","medicine");break;case "dermo":page=knowledgePage("Dermokozmetik Rehberi","Cilt bakım içerikleri, ürün kategorileri ve güvenli kullanım bilgilendirmeleri.","dermo");break;case "supplements":page=knowledgePage("Vitamin ve Takviye Rehberi","Vitamin ve mineraller hakkında kaynaklı genel bilgiler; kişisel takviye önerisi değildir.","supplement");break;case "library":page=knowledgeLibraryPage();break;case "calendar":page=patientCalendarPage();break;case "audit":page=auditPage();break;case "assistant":page=smartAssistantPage();break;case "wellness":page=wellnessPage();break;case "management":page=managementPage();break;case "about":page=aboutPage();break;case "contact":page=contactPage();break;case "settings":page=settingsPage();break;default:page=dashboardPage();key="dashboard";}
         pageTitle.setText(titleFor(key));
         JScrollPane pageScroll=new JScrollPane(page);
@@ -286,21 +285,26 @@ public class MainFrame extends JFrame {
                 "Günlük klinik operasyonlarınızı, hasta akışını ve hizmet performansını yönetin.");
 
         // Website ana sayfasındaki görsel hiyerarşi masaüstü Swing'e uyarlanır.
+        int contentWidth=availableContentWidth();
+        int heroPhotoWidth=Math.min(360,Math.max(210,contentWidth/3));
+        int heroPhotoHeight=contentWidth<760?190:220;
+        int heroTextWidth=Math.max(200,Math.min(440,contentWidth-heroPhotoWidth-80));
+        int heroHeadlineSize=contentWidth<680?24:29;
         JPanel hero=new ArkaPlanTasarimi(Tema.heroStart(),Tema.heroEnd());
         hero.setLayout(new BorderLayout(18,0)); hero.setBorder(new EmptyBorder(0,0,0,0));
         hero.setPreferredSize(new Dimension(1050,220)); hero.setMaximumSize(new Dimension(Integer.MAX_VALUE,220));
         JPanel heroCopy=new JPanel(); heroCopy.setOpaque(false); heroCopy.setBorder(new EmptyBorder(15,24,15,12));
         heroCopy.setLayout(new BoxLayout(heroCopy,BoxLayout.Y_AXIS));
         JLabel eyebrow=new JLabel("VITACORE KLİNİK  ·  SAĞLIKTA GÜVENİN ADRESİ"); eyebrow.setForeground(Tema.heroAccent()); eyebrow.setFont(new Font("Segoe UI",Font.BOLD,10));
-        JLabel headline=new JLabel("Sağlığınız her zaman"); headline.setForeground(Color.WHITE); headline.setFont(new Font("Segoe UI",Font.BOLD,29));
-        JLabel headline2=new JLabel("önceliğimiz."); headline2.setForeground(Tema.heroAccent()); headline2.setFont(new Font("Segoe UI",Font.BOLD,29));
-        JLabel desc=new JLabel("<html><div style='width:440px;color:#EBF0ED'>Uzman hekim kadromuz ve hasta odaklı yaklaşımımızla<br>sağlığınız için yanınızdayız.</div></html>"); desc.setFont(new Font("Segoe UI",Font.PLAIN,13));
+        JLabel headline=new JLabel("Sağlığınız her zaman"); headline.setForeground(Color.WHITE); headline.setFont(new Font("Segoe UI",Font.BOLD,heroHeadlineSize));
+        JLabel headline2=new JLabel("önceliğimiz."); headline2.setForeground(Tema.heroAccent()); headline2.setFont(new Font("Segoe UI",Font.BOLD,heroHeadlineSize));
+        JLabel desc=new JLabel("<html><div style='width:"+heroTextWidth+"px;color:#EBF0ED'>Uzman hekim kadromuz ve hasta odaklı yaklaşımımızla<br>sağlığınız için yanınızdayız.</div></html>"); desc.setFont(new Font("Segoe UI",Font.PLAIN,13));
         JPanel heroActions=new JPanel(new FlowLayout(FlowLayout.LEFT,9,0)); heroActions.setOpaque(false); heroActions.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JButton book=primary("Randevu Oluştur"); book.addActionListener(e->showPage("appointments"));
-        JButton explore=heroOutline("Doktorlarımızı Keşfet  →"); explore.addActionListener(e->showPage("doctors")); heroActions.add(book); heroActions.add(explore);
+        JButton book=primary(contentWidth<760?"Randevu Al":"Randevu Oluştur"); book.addActionListener(e->showPage("appointments"));
+        JButton explore=heroOutline(contentWidth<760?"Doktorları Gör  →":"Doktorlarımızı Keşfet  →"); explore.addActionListener(e->showPage("doctors")); heroActions.add(book); heroActions.add(explore);
         heroCopy.add(eyebrow); heroCopy.add(Box.createVerticalStrut(8)); heroCopy.add(headline); heroCopy.add(headline2); heroCopy.add(Box.createVerticalStrut(7)); heroCopy.add(desc); heroCopy.add(Box.createVerticalStrut(10)); heroCopy.add(heroActions);
         hero.add(heroCopy,BorderLayout.CENTER);
-        JLabel heroPhoto=new JLabel(loadImage("assets/brand/home-consultation.png",360,220)); heroPhoto.setPreferredSize(new Dimension(360,220)); heroPhoto.setHorizontalAlignment(SwingConstants.CENTER); heroPhoto.setOpaque(true); heroPhoto.setBackground(Tema.yuzey3()); heroPhoto.setIcon(loadImage("assets/brand/home-consultation.png",390,260)); hero.add(heroPhoto,BorderLayout.EAST);
+        JLabel heroPhoto=new JLabel(loadImage("assets/brand/home-consultation.png",heroPhotoWidth,heroPhotoHeight)); heroPhoto.setPreferredSize(new Dimension(heroPhotoWidth,heroPhotoHeight)); heroPhoto.setHorizontalAlignment(SwingConstants.CENTER); heroPhoto.setOpaque(true); heroPhoto.setBackground(Tema.yuzey3()); hero.add(heroPhoto,BorderLayout.EAST);
         p.add(hero); p.add(Box.createVerticalStrut(14));
 
         // Kurumun yapay olarak oluşturulmuş dış cephe görseli ve hızlı erişim alanı.
@@ -522,7 +526,7 @@ public class MainFrame extends JFrame {
         JPanel body=new JPanel();body.setOpaque(false);body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));JLabel h=label(title,14,true);h.setAlignmentX(Component.LEFT_ALIGNMENT);JLabel d=label("<html><div style='width:220px'>"+description+"</div></html>",10,false);d.setForeground(muted());d.setAlignmentX(Component.LEFT_ALIGNMENT);body.add(h);body.add(Box.createVerticalStrut(5));body.add(d);body.add(Box.createVerticalStrut(8));JButton b=secondary(action+"  →");b.setForeground(tint);b.setAlignmentX(Component.LEFT_ALIGNMENT);b.addActionListener(e->click.run());body.add(b);c.add(body,BorderLayout.CENTER);return c;
     }
 
-    private JButton heroOutline(String text){JButton b=new JButton(text);b.setFont(new Font("Segoe UI",Font.BOLD,12));b.setForeground(Color.WHITE);b.setBackground(Tema.heroStart());b.setBorder(new LineBorder(Tema.heroAccent(),1,true));b.setFocusPainted(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));return b;}
+    private JButton heroOutline(String text){JButton b=new JButton(text);b.setFont(new Font("Segoe UI",Font.BOLD,12));b.setForeground(Color.WHITE);b.setOpaque(false);b.setContentAreaFilled(false);b.setBorder(new CompoundBorder(new LineBorder(Tema.heroAccent(),1,true),new EmptyBorder(6,10,6,10)));b.setFocusPainted(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));return b;}
 
     private JPanel kpi(String title,String value,String desc,Color accent,String icon){
         KartPanelTasarimi c=card();c.setBorder(new CompoundBorder(new MatteBorder(3,0,0,0,accent),new EmptyBorder(13,15,13,15)));

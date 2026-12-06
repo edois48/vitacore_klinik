@@ -23,7 +23,7 @@ public final class PreviewCapture {
         new Shot("doctors","VitaCore-Swing-Doktorlar.png",1440,900,false),
         new Shot("appointments","VitaCore-Swing-Randevular.png",1440,900,false),
         new Shot("dashboard","VitaCore-Swing-Karanlik-Tema.png",1440,900,true),
-        new Shot("dashboard","VitaCore-Swing-Kucuk-Ekran.png",1000,760,false),
+        new Shot("dashboard","VitaCore-Swing-Kucuk-Ekran.png",900,760,false),
         new Shot("assistant","VitaCore-Swing-Akilli-Asistan.png",1440,900,false),
         new Shot("wellness","VitaCore-Swing-Saglikli-Yasam.png",1440,900,false)
     };
