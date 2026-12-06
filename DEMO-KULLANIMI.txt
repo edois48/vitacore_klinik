@@ -1,0 +1,10 @@
+VITACORE KLINIK 4.0 - HIZLI DEMO
+
+1) ZIP dosyasini cikartin.
+2) VitaCore-Desktop klasorune girin.
+3) JDK 17 veya ustu kurulu Windows bilgisayarda run-demo.bat dosyasina cift tiklayin.
+4) Uygulama dogrudan ziyaretci ana sayfasinda acilir.
+5) Doktorlar, poliklinikler ve hakkimizda sayfalari giris yapmadan incelenebilir.
+6) Randevu Al / Giris Yap / Kayit Ol dugmeleri hesap panelini acar.
+
+Not: Bu hizli demo gorunum modudur. Gercek hasta kaydi, oturum acma ve randevu verisini kaydetme icin MySQL kurulumu, SQL dosyasi ve Maven bagimliliklariyla tam uygulama calistirilmalidir. Kurulum ayrintilari README.md dosyasindadir.
