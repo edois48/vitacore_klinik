@@ -49,7 +49,7 @@ public final class Tema {
     public static Color heroSubtle() { return rgb(239, 247, 255); }
     public static Color primaryHover() { return dark ? rgb(104, 190, 211) : rgb(36, 107, 167); }
 
-    public static Color accentSurface(Color accent) { return blend(yuzey2(), accent, dark ? 0.0f : 0.0f); }
+    public static Color accentSurface(Color accent) { return dark ? blend(yuzey2(), accent, 0.10f) : blend(Color.WHITE, accent, 0.12f); }
     public static Color beyaz() { return Color.WHITE; }
     public static Font normal() { return new Font("Segoe UI", Font.PLAIN, 14); }
     public static Font medium() { return new Font("Segoe UI", Font.BOLD, 13); }

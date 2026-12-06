@@ -21,14 +21,22 @@ public final class SelfTest {
         check(contrast(Tema.metin(), Tema.arkaPlan()) >= 7.0, "Light theme primary text contrast");
         check(contrast(Tema.ikincil(), Tema.arkaPlan()) >= 4.5, "Light theme secondary text contrast");
         Color[] lightAccents={Tema.turkuaz(),Tema.mavi(),Tema.mor(),Tema.mercan(),Tema.amber(),Tema.yesil(),Tema.pembe(),Tema.camgobegi()};
-        for(int i=0;i<lightAccents.length;i++) check(contrast(lightAccents[i],Tema.accentSurface(lightAccents[i]))>=4.5,"Light theme accent contrast "+i);
+        for(int i=0;i<lightAccents.length;i++) {
+            Color surface=Tema.accentSurface(lightAccents[i]);
+            check(!surface.equals(Tema.yuzey2()),"Light theme accent surface tint "+i);
+            check(contrast(lightAccents[i],surface)>=4.5,"Light theme accent contrast "+i);
+        }
         Tema.koyuTema(true);
         check(contrast(Tema.metin(), Tema.arkaPlan()) >= 7.0, "Dark theme primary text contrast");
         check(contrast(Tema.ikincil(), Tema.arkaPlan()) >= 4.5, "Dark theme secondary text contrast");
         Color[] darkAccents={Tema.turkuaz(),Tema.mavi(),Tema.mor(),Tema.mercan(),Tema.amber(),Tema.yesil(),Tema.pembe(),Tema.camgobegi()};
-        for(int i=0;i<darkAccents.length;i++) check(contrast(darkAccents[i],Tema.accentSurface(darkAccents[i]))>=4.5,"Dark theme accent contrast "+i);
+        for(int i=0;i<darkAccents.length;i++) {
+            Color surface=Tema.accentSurface(darkAccents[i]);
+            check(!surface.equals(Tema.yuzey2()),"Dark theme accent surface tint "+i);
+            check(contrast(darkAccents[i],surface)>=4.5,"Dark theme accent contrast "+i);
+        }
         Tema.koyuTema(false);
-        System.out.println("27/27 self-tests passed (including light/dark contrast).");
+        System.out.println("43/43 self-tests passed (including light/dark contrast).");
     }
     private static double contrast(Color a, Color b) {
         double x=luminance(a), y=luminance(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);

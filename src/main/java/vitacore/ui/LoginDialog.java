@@ -45,7 +45,8 @@ public class LoginDialog extends JDialog {
         JLabel claim2=new JLabel("bizim önceliğimiz.");claim2.setForeground(Tema.heroAccent());claim2.setFont(new Font("Segoe UI",Font.BOLD,27));
         story.add(claim);story.add(claim2);story.add(Box.createVerticalStrut(12));
         JLabel desc=new JLabel("<html><div style='width:260px;color:#e3f2f3;font-size:13px;line-height:1.55'>Uzman hekim kadromuz, modern klinik altyapımız ve hasta odaklı yaklaşımımızla yanınızdayız.</div></html>");story.add(desc);story.add(Box.createVerticalStrut(22));
-        JLabel clinicPhoto=new JLabel(AssetImages.load("assets/brand/home-consultation.png",270,190,"VitaCore"));clinicPhoto.setBorder(new LineBorder(Tema.turkuaz(),1,true));story.add(clinicPhoto);story.add(Box.createVerticalGlue());
+        JLabel clinicPhoto=new JLabel(AssetImages.load("assets/brand/home-consultation.png",270,190,"VitaCore"));clinicPhoto.setBorder(new LineBorder(Tema.turkuaz(),1,true));story.add(clinicPhoto);
+        JLabel photoNote=new JLabel("Temsili klinik görseli");photoNote.setForeground(Tema.heroSubtle());photoNote.setFont(new Font("Segoe UI",Font.PLAIN,9));photoNote.setBorder(new EmptyBorder(4,1,0,0));story.add(photoNote);story.add(Box.createVerticalGlue());
         JLabel note=new JLabel("Güvenilir bakım · Kolay erişim · Bütüncül sağlık");note.setForeground(Tema.heroSubtle());note.setFont(new Font("Segoe UI",Font.PLAIN,10));story.add(note);left.add(story,BorderLayout.CENTER);
 
         JPanel right=new JPanel(new BorderLayout(0,16));right.setBackground(Tema.yuzey());right.setBorder(new EmptyBorder(36,38,28,38));
